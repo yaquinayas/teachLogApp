@@ -1,6 +1,7 @@
 package co.edu.unicauca.teachlog.presentation
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,12 +12,33 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.lifecycleScope
+import co.edu.unicauca.teachlog.core.network.ServiceFactory
+import co.edu.unicauca.teachlog.data.remote.dto.LoginRequestDto
 import co.edu.unicauca.teachlog.ui.theme.TeachLogTheme
+import kotlinx.coroutines.launch
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val api = ServiceFactory.authApi
+
+        lifecycleScope.launch{
+            try{
+                val response = api.login(
+                    LoginRequestDto(
+                        email = "nuevo@gmail.com",
+                        password = "password123"
+                    )
+                )
+                Log.d("API", response.toString())
+            } catch (e: Exception){
+                Log.e("API", e.message ?: "error")
+            }
+        }
+        /*enableEdgeToEdge()
         setContent {
             TeachLogTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -26,10 +48,10 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
-        }
+        }*/
     }
 }
-
+/*
 @Composable
 fun Greeting(name: String, modifier: Modifier = Modifier) {
     Text(
@@ -44,4 +66,4 @@ fun GreetingPreview() {
     TeachLogTheme {
         Greeting("Android")
     }
-}
+}*/
