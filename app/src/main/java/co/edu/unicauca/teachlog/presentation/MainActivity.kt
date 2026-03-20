@@ -13,8 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.lifecycleScope
+import co.edu.unicauca.teachlog.core.datastore.TokenDataStore
 import co.edu.unicauca.teachlog.core.network.ServiceFactory
 import co.edu.unicauca.teachlog.data.remote.dto.LoginRequestDto
+import co.edu.unicauca.teachlog.data.repository.AuthRepositoryImpl
+import co.edu.unicauca.teachlog.domain.usecase.LoginUseCase
+import co.edu.unicauca.teachlog.presentation.auth.login.LoginScreen
+import co.edu.unicauca.teachlog.presentation.auth.login.LoginViewModel
+import co.edu.unicauca.teachlog.presentation.navigation.AppNavGraph
 import co.edu.unicauca.teachlog.ui.theme.TeachLogTheme
 import kotlinx.coroutines.launch
 
@@ -23,8 +29,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
 
         super.onCreate(savedInstanceState)
-        val api = ServiceFactory.authApi
 
+        val api = ServiceFactory.authApi
+        val tokenStore = TokenDataStore(applicationContext)
+        val repository = AuthRepositoryImpl(api, tokenStore)
+        val useCase = LoginUseCase(repository)
+        val viewModel = LoginViewModel(useCase)
+
+        setContent {
+            AppNavGraph(viewModel)
+        }
+        /*
         lifecycleScope.launch{
             try{
                 val response = api.login(
@@ -37,33 +52,7 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception){
                 Log.e("API", e.message ?: "error")
             }
-        }
-        /*enableEdgeToEdge()
-        setContent {
-            TeachLogTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-            }
         }*/
-    }
-}
-/*
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    TeachLogTheme {
-        Greeting("Android")
     }
-}*/
+}
