@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.lifecycleScope
 import co.edu.unicauca.teachlog.core.datastore.TokenDataStore
+import co.edu.unicauca.teachlog.core.network.ApiClient
 import co.edu.unicauca.teachlog.core.network.ServiceFactory
 import co.edu.unicauca.teachlog.data.remote.dto.LoginRequestDto
 import co.edu.unicauca.teachlog.data.repository.AuthRepositoryImpl
@@ -30,8 +31,10 @@ class MainActivity : ComponentActivity() {
 
         super.onCreate(savedInstanceState)
 
+
         val api = ServiceFactory.authApi
         val tokenStore = TokenDataStore(applicationContext)
+        ApiClient.init(tokenStore)
         val repository = AuthRepositoryImpl(api, tokenStore)
         val useCase = LoginUseCase(repository)
         val viewModel = LoginViewModel(useCase)
