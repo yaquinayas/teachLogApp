@@ -6,5 +6,7 @@ import co.edu.unicauca.teachlog.data.remote.dto.FormDto
 sealed class FormState {
     object Loading: FormState()
     data class Success(val form: FormDto) : FormState()
+    object  Submitting: FormState()
     data class Error(val message: String) : FormState()
+    object SuccessSubmitted: FormState()
 }
