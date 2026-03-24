@@ -32,30 +32,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
 
-        val api = ServiceFactory.authApi
+
         val tokenStore = TokenDataStore(applicationContext)
+
         ApiClient.init(tokenStore)
-        val repository = AuthRepositoryImpl(api, tokenStore)
+        val authApi = ServiceFactory.provideAuthApi()
+        val formsApi = ServiceFactory.provideFormsApi()
+        val repository = AuthRepositoryImpl(authApi, tokenStore)
         val useCase = LoginUseCase(repository)
         val viewModel = LoginViewModel(useCase)
 
         setContent {
             AppNavGraph(viewModel)
         }
-        /*
-        lifecycleScope.launch{
-            try{
-                val response = api.login(
-                    LoginRequestDto(
-                        email = "nuevo@gmail.com",
-                        password = "password123"
-                    )
-                )
-                Log.d("API", response.toString())
-            } catch (e: Exception){
-                Log.e("API", e.message ?: "error")
-            }
-        }*/
+
 
     }
 }

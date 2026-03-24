@@ -11,6 +11,7 @@ import retrofit2.Retrofit
 
 object ApiClient {
     private const val BASE_URL = "http://10.0.2.2:8080"
+    private const val BASE_URL_FORM = "http://10.0.2.2:8081"
     lateinit var tokenStore : TokenDataStore
 
     fun init(tokenDataStore: TokenDataStore){
@@ -35,11 +36,24 @@ object ApiClient {
     }
 
 
-    val retrofit: Retrofit = Retrofit.Builder()
-        .baseUrl(BASE_URL)
-        .client(client)
-        .addConverterFactory(
-            json.asConverterFactory("application/json".toMediaType())
-        )
-        .build()
+    val authRetrofit: Retrofit by lazy {
+        Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(client)
+            .addConverterFactory(
+                json.asConverterFactory("application/json".toMediaType())
+            )
+            .build()
+    }
+
+    val formsRetrofit: Retrofit by lazy {
+        Retrofit.Builder()
+            .baseUrl(BASE_URL_FORM)
+            .client(client)
+            .addConverterFactory(
+                json.asConverterFactory("application/json".toMediaType())
+            )
+            .build()
+    }
+
 }

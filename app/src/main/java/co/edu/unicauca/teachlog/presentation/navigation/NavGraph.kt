@@ -6,8 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.*
 import co.edu.unicauca.teachlog.core.datastore.TokenDataStore
+import co.edu.unicauca.teachlog.core.network.ServiceFactory
+import co.edu.unicauca.teachlog.data.repository.FormsRepositoryImpl
+import co.edu.unicauca.teachlog.domain.usecase.GetTodayFormUseCase
 import co.edu.unicauca.teachlog.presentation.auth.login.LoginScreen
 import co.edu.unicauca.teachlog.presentation.auth.login.LoginViewModel
+import co.edu.unicauca.teachlog.presentation.forms.FormScreen
+import co.edu.unicauca.teachlog.presentation.forms.FormViewModel
 import co.edu.unicauca.teachlog.presentation.home.HomeScreen
 import co.edu.unicauca.teachlog.presentation.splash.SplashViewModel
 import co.edu.unicauca.teachlog.presentation.splash.SplashScreen
@@ -54,7 +59,12 @@ fun AppNavGraph(viewModel: LoginViewModel){
         }
 
         composable(Routes.HOME){
-            HomeScreen()
+            val formViewModel = FormViewModel(
+                GetTodayFormUseCase(
+                    FormsRepositoryImpl(ServiceFactory.provideFormsApi())
+                )
+            )
+            FormScreen(viewModel = formViewModel)
         }
     }
 }

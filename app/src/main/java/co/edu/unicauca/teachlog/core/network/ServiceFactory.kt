@@ -1,9 +1,16 @@
 package co.edu.unicauca.teachlog.core.network
 
 import co.edu.unicauca.teachlog.data.remote.api.AuthApi
+import co.edu.unicauca.teachlog.data.remote.api.FormsApi
 
+//Regitro de APIs
 object ServiceFactory {
 
-    val authApi: AuthApi =
-        ApiClient.retrofit.create(AuthApi::class.java)
+    fun provideAuthApi(): AuthApi {
+        return ApiClient.authRetrofit.create(AuthApi::class.java)
+    }
+
+    fun provideFormsApi(): FormsApi {
+        return ApiClient.formsRetrofit.create(FormsApi::class.java)
+    }
 }
