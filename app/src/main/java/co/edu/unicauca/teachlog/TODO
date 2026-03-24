@@ -8,3 +8,5 @@ validar campos para llevar info de preguntas:
 -options
 
 --Definir preguntas más precisas para un ejemplo
+-- Controlar si falla la carga de un formulario (atras o reintentar)
+-- Persistencia si falla al enviar las respuestas a una pregunta (guardar localmente y luego reintentar)

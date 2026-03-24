@@ -10,9 +10,30 @@ import retrofit2.Retrofit
 
 
 object ApiClient {
-    private const val BASE_URL = "http://10.0.2.2:8080"
-    private const val BASE_URL_FORM = "http://10.0.2.2:8081"
+    private const val BASE_URL = "http://10.0.2.2"
+    private const val PORT_FORM = "8081"
+    private const val PORT_AUTH = "8080"
     lateinit var tokenStore : TokenDataStore
+
+    private fun getBaseUrl(): String {
+        return if (isEmulator()){
+            "http://10.0.2.2"
+        } else {
+            "http://192.168.1.8"
+        }
+    }
+    private fun isEmulator():Boolean {
+        return (android.os.Build.FINGERPRINT.startsWith("generic")
+                || android.os.Build.FINGERPRINT.contains("vbox")
+                || android.os.Build.MODEL.contains("Emulator")
+                || android.os.Build.MODEL.contains("Android SDK built for x86")
+                || android.os.Build.MANUFACTURER.contains("Genymotion")
+                || android.os.Build.BRAND.startsWith("generic")
+                || android.os.Build.DEVICE.startsWith("generic")
+                || "google_sdk" == android.os.Build.PRODUCT)
+
+    }
+
 
     fun init(tokenDataStore: TokenDataStore){
         tokenStore = tokenDataStore
@@ -37,8 +58,8 @@ object ApiClient {
 
 
     val authRetrofit: Retrofit by lazy {
-        Retrofit.Builder()
-            .baseUrl(BASE_URL)
+        Retrofit.Builder()//cambiar getBaseUrl por baseURL
+            .baseUrl(getBaseUrl()+":"+PORT_AUTH)
             .client(client)
             .addConverterFactory(
                 json.asConverterFactory("application/json".toMediaType())
@@ -48,7 +69,7 @@ object ApiClient {
 
     val formsRetrofit: Retrofit by lazy {
         Retrofit.Builder()
-            .baseUrl(BASE_URL_FORM)
+            .baseUrl(getBaseUrl()+":"+PORT_FORM)
             .client(client)
             .addConverterFactory(
                 json.asConverterFactory("application/json".toMediaType())
