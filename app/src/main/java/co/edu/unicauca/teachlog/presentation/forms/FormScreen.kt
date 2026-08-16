@@ -52,7 +52,12 @@ fun FormScreen (viewModel: FormViewModel) {
                         //si muchos campos
                         //.verticalScroll(rememberScrollState())
                     ) {
-
+                        /*val form = (state as FormState.Success)
+                        Text(
+                            text = form.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )*/
                         components.forEach { component ->
                             when (component.type) {
                                 "textfield" -> {

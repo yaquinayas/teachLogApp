@@ -9,7 +9,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 
 
-object ApiClient {
+object ApiClient {//http://10.0.2.2
     private const val BASE_URL = "http://10.0.2.2"
     private const val PORT_FORM = "8081"
     private const val PORT_AUTH = "8080"
@@ -18,8 +18,8 @@ object ApiClient {
     private fun getBaseUrl(): String {
         return if (isEmulator()){
             "http://10.0.2.2"
-        } else {
-            "http://192.168.1.8"
+        } else {//"http://192.168.1.8"
+            "http://10.0.2.2"
         }
     }
     private fun isEmulator():Boolean {
