@@ -1,0 +1,455 @@
+ROADMAP DE DESARROLLO — TEACHLOG
+Actualizado: 2026-08-16
+
+1. BASE DEL PLAN
+
+Documentos analizados:
+- AGENTS.md: alcance funcional y principios UX acordados.
+- initialState.txt: estado técnico actual de la aplicación.
+- mapNavStates.txt: mapa de navegación y estados.
+- requirements.txt: contrato vigente del Activity Tracking Service.
+- updateRequirementsBackend.txt: actualización del contrato backend usada para
+  consolidar requirements.txt.
+
+Estado de partida:
+- Aplicación Android con Kotlin y Jetpack Compose.
+- Clean Architecture básica con capas presentation, domain y data.
+- Login, persistencia del token, splash y formulario inicial implementados.
+- La ruta HOME renderiza actualmente el formulario inicial.
+- El proyecto compila y genera el APK de depuración.
+- No existen todavía el Home funcional, la navegación inferior, el tracking de sesiones, almacenamiento offline, sincronización, historial ni perfil.
+
+Restricciones de alcance:
+- Mantener Clean Architecture.
+- Realizar cambios pequeños, incrementales y verificables.
+- No exponer en la UI términos técnicos como evento, segmento, timeline, ActivityDefinition o SessionStarted.
+- No añadir notas de sesión ni notas por actividad. Si el backend admite notes, enviar null u omitirlo según el contrato.
+- El cronómetro es una representación visual; los timestamps y eventos son la fuente de verdad.
+- Permitir sesiones sin actividad y clasificación posterior.
+- No resolver solapamientos automáticamente.
+- No incluir Health Connect ni wearables en el MVP.
+
+2. DECISIONES CONFIRMADAS Y ELEMENTOS TRANSVERSALES POR DEFINIR
+
+Confirmado por el contrato backend vigente:
+- Todas las rutas salvo GET /health requieren JWT RS256.
+- El UUID del docente se obtiene del claim sub; teacher_id no se envía en el batch.
+- Onboarding: GET y PATCH /users/me/onboarding.
+- Catálogo: GET /activity-definitions y GET /activity-definitions/{id}.
+- Sesiones: GET /activity-sessions, GET /activity-sessions/active y
+  GET /activity-sessions/{session_id}.
+- Sugerencias: creación, consulta, edición y cancelación mediante
+  /activity-suggestions.
+- Los listados usan limit/offset y devuelven arreglos JSON directos.
+- Un batch retrospectivo inválido se rechaza completo. El cliente debe conservar
+  el borrador editable y permitir corregir y reenviar sin reconstruirlo.
+- La detección de sesión abandonada corresponde al cliente mediante un umbral
+  configurable SESSION_RECOVERY_THRESHOLD_HOURS.
+
+Elementos transversales todavía por definir:
+- URLs concretas por ambiente y mecanismo de configuración segura.
+- Renovación/expiración del JWT y comportamiento ante 401 durante sincronización.
+- Estrategia concreta de persistencia local, planificación de reintentos y tamaño
+  máximo de lote elegido por el cliente.
+- Contrato para diferenciar capture_mode LIVE y RETROSPECTIVE; no aparece en los
+  eventos ni respuestas vigentes.
+- Evento u operación exacta para descartar/cancelar una sesión. El estado
+  Cancelled existe en lectura, pero el contrato no documenta cómo producirlo.
+- Regla para detectar solapamientos entre sesiones antes de escribir y forma de
+  identificar el periodo conflictivo; el listado permite consultar rangos, pero
+  no existe un endpoint específico de validación.
+- Contrato del servicio de identidad/perfil y política de cierre de sesión con
+  datos pendientes.
+- El formulario funcional pide justificación para sugerencias, pero el backend
+  solo admite proposed_name y proposed_description. Debe decidirse si la
+  justificación se integra en la descripción o se amplía el contrato.
+
+No se deben inventar contratos ausentes en el cliente. Cada fase indica sus
+propios elementos por definir y no puede declararse integrada mientras conserve
+un bloqueante contractual.
+
+3. ESTRATEGIA DE VALIDACIÓN TRANSVERSAL
+
+Cada fase debe cerrar con:
+- Pruebas unitarias de casos de uso, estados y reglas de dominio incorporadas.
+- Pruebas de repositorios con respuestas exitosas y fallidas.
+- Pruebas de Compose para los estados críticos de UI cuando aplique.
+- Compilación con testDebugUnitTest y assembleDebug.
+- Prueba manual del flujo modificado en emulador o dispositivo.
+- Verificación de que los cambios no alteran flujos terminados en fases anteriores.
+
+Las pruebas no deben depender exclusivamente del backend real. Los contratos HTTP deben poder validarse con dobles de prueba o un servidor simulado.
+
+4. FASES DE DESARROLLO
+
+Para hacer las validaciones de integración total puedes usar localhost:8082 corresponde al servicio de tracking
+localhost:8080 para el de auth. Estas pruebas no reemplazan los test que usualmente hacemos para ir validando por fases pero sirven para asegurar el flujo
+El servicio de formularios localhost:8081.
+De todas maneras para producción el formato será url de servicio en cloud run
+
+FASE 0 — Línea base técnica y definición de contratos
+
+Objetivo:
+Estabilizar el punto de partida y cerrar decisiones que condicionan la implementación.
+
+Trabajo:
+1. Registrar qué cambios locales actuales pertenecen al estado válido del proyecto.
+2. Documentar los ambientes y URLs de autenticación, formularios y tracking.
+3. Definir los contratos pendientes enumerados en la sección 2.
+4. Definir modelos conceptuales del cliente para sesión, distribución temporal, actividad, evento pendiente y estados funcional/de sincronización.
+5. Definir la estrategia de persistencia local y sincronización periódica.
+6. Definir la estrategia de obtención de dependencias respetando las capas actuales, sin cambiar la arquitectura sin aprobación.
+
+Elementos por definir:
+- URLs concretas de cada servicio por ambiente. R/Ya respondido
+- Tecnología y esquema de persistencia local. R/Room + sqlite
+- Política de sincronización, reintentos y tamaño de batch. R/ Los eventos se persisten siempre localmente antes de cualquier intento de sincronización. Se solicitará sincronización cuando se complete una sesión, aproximadamente cada 15 minutos mientras existan eventos pendientes y cuando se recupere la conectividad. Todas las condiciones utilizarán un único mecanismo de sincronización para evitar ejecuciones concurrentes. La sincronización requiere cualquier conexión de red disponible, sin restricción a Wi-Fi. Se enviarán lotes de máximo 50 eventos y una ejecución podrá procesar sucesivos lotes hasta vaciar la cola. Los errores de red, timeout y 5xx conservarán los eventos como PENDING y utilizarán reintentos con backoff exponencial. Los eventos accepted e ignored pasarán a SYNCED; los rejected por errores de dominio pasarán a ERROR y no se reintentarán indefinidamente sin corrección.
+- Modelos de dominio y mapeos entre almacenamiento, red y presentación.
+
+Criterio de cierre:
+- Contratos disponibles y revisados.
+- Modelos e invariantes documentados.
+- Alcance del MVP confirmado.
+- Proyecto base compilable.
+
+FASE 1 — Flujo de acceso, encuesta inicial y navegación base
+
+Objetivo:
+Implementar el flujo APP -> autenticación -> encuesta obligatoria -> aplicación principal.
+
+Trabajo:
+1. Conservar el login y la persistencia de token existentes.
+2. Corregir la navegación para eliminar la pantalla de login del back stack después de autenticarse.
+3. Consultar el estado de encuesta asociado al usuario autenticado.
+4. Reutilizar y ajustar el formulario dinámico actual como encuesta inicial.
+5. Persistir la respuesta en backend y entrar a Home solo tras confirmación válida.
+6. Crear la navegación principal con Inicio, Historial y Perfil.
+7. Mantener Historial y Perfil como estados mínimos hasta sus fases funcionales.
+
+Dependencias:
+- GET y PATCH /users/me/onboarding, ya documentados.
+- Contrato de envío del formulario sin UUID fijos en la ruta.
+
+Elementos por definir:
+- Relación entre completar el formulario dinámico existente y ejecutar PATCH
+  /users/me/onboarding.
+- Fuente contractual del identificador de formulario y de sus preguntas.
+- Uso de caché local del estado Completed sin reemplazar la verificación backend.
+- Tratamiento de token expirado durante la comprobación inicial.
+
+Criterio de cierre:
+- Usuario sin token llega a Login.
+- Usuario autenticado con encuesta pendiente llega a la encuesta.
+- Usuario con encuesta completada llega a Home.
+- El estado sobrevive a reinstalación o cambio de dispositivo porque procede del backend.
+- La navegación inferior conserva únicamente los tres destinos acordados.
+
+FASE 2 — Persistencia local offline-first y generación de eventos
+
+Objetivo:
+Construir la base local que permita registrar tiempo sin conexión y sincronizar posteriormente.
+
+Trabajo:
+1. Incorporar almacenamiento local persistente para sesiones, distribución temporal y eventos pendientes.
+2. Generar y conservar device_id estable.
+3. Mantener sequence_number persistente por dispositivo.
+4. Generar localmente event_id, session_id y segment_id una sola vez.
+5. Persistir cada evento antes de reflejar éxito funcional en la UI.
+6. Separar estado funcional: STARTED, PAUSED, COMPLETED y CANCELLED.
+7. Separar estado de sincronización: PENDING, SYNCING, SYNCED y ERROR.
+8. Implementar el contrato POST /activity-events/batch.
+9. Marcar como sincronizados únicamente eventos incluidos en accepted o ignored.
+10. Conservar y reintentar con los mismos UUID los eventos rechazados, ausentes o afectados por errores recuperables.
+11. Enviar eventos ordenables mediante occurred_at y sequence_number, sin depender del orden del arreglo.
+
+Dependencias:
+- JWT vigente con permiso teacher; teacher_id se deriva de sub y no se envía.
+- URL por ambiente del Activity Tracking Service.
+
+Elementos por definir:
+- Librería y esquema local de sesiones, distribuciones y outbox de eventos.
+- Alcance exacto de sequence_number: contador por instalación/dispositivo.
+- Programación de sincronización, backoff, restricciones de red y tamaño de lote.
+- Política ante 401/403 y ante eventos rejected o ausentes en un HTTP 200.
+- Conservación o separación de datos locales al cambiar de usuario.
+
+Criterio de cierre:
+- Se pueden crear eventos sin red y permanecen tras reiniciar la aplicación.
+- La sincronización es idempotente.
+- Un fallo HTTP no elimina eventos ni bloquea el registro local.
+- No se muestran mensajes HTTP técnicos al usuario.
+
+FASE 3 — Home y sesión en vivo básica
+
+Objetivo:
+Permitir iniciar, visualizar, pausar, reanudar y finalizar una sesión sin actividad obligatoria.
+
+Trabajo:
+1. Implementar Home sin sesión con acción principal “Iniciar sesión” y secundaria “Registrar actividad pasada”.
+2. Permitir iniciar inmediatamente sin actividad.
+3. Generar SessionStarted como primer evento cronológico de la sesión.
+4. Implementar Home con sesión activa, hora de inicio, actividad actual y cronómetro derivado de timestamps.
+5. Implementar SessionPaused.
+6. Implementar SessionResumed con la misma actividad o sin actividad según las reglas del backend.
+7. Implementar finalización hacia una pantalla de resumen, sin diálogo previo.
+8. Mantener visibles de forma discreta los estados de sincronización.
+
+Elementos por definir:
+- Estado inicial del resumen antes de emitir SessionCompleted.
+- Comportamiento de SessionResumed sin actividad cuando no existe segmento
+  anterior, caso que el backend rechaza.
+- Fuente de reconciliación entre sesión local y GET /activity-sessions/active.
+- Textos y representación visual definitiva de STARTED, PAUSED y errores offline.
+
+Criterio de cierre:
+- La sesión continúa correctamente al suspender o recrear la UI.
+- El cronómetro se reconstruye desde timestamps y pausas.
+- No se envía información al backend cada segundo.
+- El flujo funciona sin conexión y sincroniza al recuperarla.
+
+FASE 4 — Catálogo y selector reutilizable de actividades
+
+Objetivo:
+Permitir seleccionar y cambiar actividades con baja fricción.
+
+Trabajo:
+1. Integrar el catálogo oficial de actividades.
+2. Crear un selector reutilizable con búsqueda, recientes y listado completo.
+3. Abrirlo desde inicio, sesión activa, sesión pausada y posteriormente desde el editor temporal.
+4. Generar ActivityStarted al iniciar o cambiar la actividad activa.
+5. Generar un segment_id nuevo cuando corresponda.
+6. Mantener la posibilidad de continuar sin actividad.
+
+Dependencias:
+- GET /activity-definitions y GET /activity-definitions/{id}, ya documentados.
+
+Elementos por definir:
+- Política de caché, actualización y disponibilidad offline del catálogo.
+- Criterio y persistencia local de “actividades recientes”.
+- Comportamiento si una actividad queda inactiva después de haber sido usada.
+- Paginación y disparador de búsqueda para limit/offset.
+
+Criterio de cierre:
+- El selector se reutiliza en todos los puntos previstos.
+- Cambiar actividad genera una nueva distribución interna sin mostrar términos técnicos.
+- Las actividades recientes reducen pasos y no requieren favoritos.
+
+FASE 5 — Resumen y editor temporal reutilizable
+
+Objetivo:
+Implementar el componente central para revisar, distribuir y corregir el tiempo.
+
+Trabajo:
+1. Mostrar inicio, fin, duración, distribución y tiempo sin clasificar al finalizar.
+2. Permitir guardar sesiones parcial o totalmente sin clasificar.
+3. Crear un editor reutilizable para dividir periodos, asignar actividades, reasignarlas y modificar horarios.
+4. Validar que inicio sea anterior a fin.
+5. Validar que los periodos pertenezcan al rango de la sesión.
+6. Validar que los periodos no se solapen.
+7. Generar ActivityEdited, ActivityDeleted y SessionEdited según las operaciones realizadas.
+8. Reutilizar el selector de actividades de la fase 4.
+9. Derivar el estado UNCLASSIFIED, PARTIALLY_CLASSIFIED o CLASSIFIED sin persistirlo si el timeline permite calcularlo correctamente.
+
+Elementos por definir:
+- Modelo de borrador y orden de eventos para aplicar múltiples ediciones de forma
+  atómica desde la perspectiva de la UI.
+- Regla de representación de intervalos sin clasificar, dado que ActivityEdited
+  exige activity_definition_id.
+- Comportamiento si un batch de edición se rechaza completo y conservación del
+  borrador para corrección.
+- Precisión temporal y reglas de redondeo mostradas por la interfaz.
+
+Criterio de cierre:
+- Una sesión puede guardarse sin clasificación completa.
+- Dividir y reasignar periodos conserva las invariantes temporales.
+- El mismo editor queda preparado para resumen, registro pasado, historial y recuperación.
+
+FASE 6 — Registro de actividad pasada y conflictos
+
+Objetivo:
+Permitir registrar retrospectivamente un intervalo de trabajo.
+
+Trabajo:
+1. Implementar fecha, hora inicial, hora final, duración calculada y actividad opcional.
+2. Diferenciar capture_mode retrospectivo de captura en vivo.
+3. Permitir guardar directamente o abrir el editor temporal.
+4. Permitir tiempo parcial o totalmente sin clasificar.
+5. Consultar periodos existentes y detectar solapamientos.
+6. Informar el periodo en conflicto y permitir revisar horarios o cancelar.
+7. No modificar automáticamente sesiones existentes.
+
+Dependencias:
+- GET /activity-sessions con started_from/started_to para apoyar la consulta de
+  sesiones existentes, además de la fuente local.
+- Contrato backend pendiente para representar capture_mode.
+
+Elementos por definir:
+- Representación contractual de LIVE frente a RETROSPECTIVE.
+- Secuencia exacta de eventos para crear una sesión retrospectiva ya completada.
+- Regla de solapamiento entre sesiones y fuente autoritativa cuando hay datos
+  locales aún no sincronizados.
+- Zona horaria, cambios de fecha y selección de instantes ambiguos.
+
+Criterio de cierre:
+- Se registra un periodo pasado válido.
+- Los conflictos se muestran antes de guardar.
+- El registro retrospectivo queda distinguible de una edición.
+
+FASE 7 — Historial, detalle y corrección
+
+Objetivo:
+Consultar sesiones guardadas y corregirlas posteriormente.
+
+Trabajo:
+1. Implementar listado agrupado temporalmente.
+2. Mostrar fecha, rango horario, duración, actividades principales y tiempo sin clasificar.
+3. Permitir completar una sesión pendiente.
+4. Implementar detalle con distribución temporal.
+5. Reutilizar el editor temporal para modificar rango y distribución.
+6. Aplicar las mismas validaciones de invariantes y solapamientos.
+
+Dependencias:
+- GET /activity-sessions y GET /activity-sessions/{session_id}, ya documentados.
+
+Elementos por definir:
+- Estrategia para combinar sin duplicar sesiones remotas y cambios locales
+  pendientes.
+- Paginación, agrupación temporal y criterio de fin de listado.
+- Regla para calcular tiempo sin clasificar a partir del rango y los segmentos.
+- Control de concurrencia usando version, si el backend lo exige al corregir.
+
+Criterio de cierre:
+- El historial refleja sesiones sincronizadas y pendientes según la estrategia acordada.
+- Una sesión finalizada puede corregirse.
+- Las correcciones no crean solapamientos ni rangos inválidos.
+
+FASE 8 — Recuperación de sesiones abandonadas y pendientes
+
+Objetivo:
+Recuperar una sesión abierta después de cierre, suspensión o interrupción prolongada.
+
+Trabajo:
+1. Detectar al iniciar si existe una sesión abierta persistida.
+2. Aplicar la regla acordada para distinguir sesión activa de abandonada.
+3. Permitir continuar.
+4. Permitir finalizar, indicar la hora real y corregir con el editor temporal.
+5. Incorporar descarte únicamente si la regla de dominio y el contrato backend están definidos.
+6. Mostrar en Home la sección Pendientes solo cuando existan elementos.
+7. Incluir sesiones sin clasificar, sin finalizar o requisitos de encuesta pendientes.
+
+Dependencias:
+- Umbral cliente configurable SESSION_RECOVERY_THRESHOLD_HOURS.
+- GET /activity-sessions/active para reconciliación remota.
+- Regla y operación de descarte todavía no documentadas.
+
+Elementos por definir:
+- Valor inicial y unidad de SESSION_RECOVERY_THRESHOLD_HOURS.
+- Precedencia entre una sesión local abierta y la sesión activa remota.
+- Evento u operación backend para producir el estado Cancelled.
+- Política ante una sesión abierta en otro dispositivo.
+
+Criterio de cierre:
+- Reiniciar el proceso no pierde una sesión abierta.
+- La recuperación mantiene los identificadores y timestamps originales.
+- Home muestra pendientes accionables sin crear una sección global adicional.
+
+FASE 9 — Perfil y cierre de sesión
+
+Objetivo:
+Completar el tercer destino principal.
+
+Trabajo:
+1. Mostrar nombre, correo e información institucional disponible.
+2. Mostrar el estado de la encuesta inicial como información separada del perfil.
+3. Implementar cierre de sesión.
+4. Definir el tratamiento de sesiones y eventos pendientes antes de borrar credenciales.
+5. Volver a Login limpiando el back stack.
+
+Dependencias:
+- Contrato de perfil.
+- Política de cierre de sesión con eventos pendientes.
+
+Elementos por definir:
+- Endpoint y campos disponibles para nombre, correo e información institucional.
+- Flujo de renovación/revocación del token.
+- Si cerrar sesión fuerza sincronización, conserva la cola aislada por usuario o
+  bloquea la salida cuando existen eventos pendientes.
+- Datos locales que se eliminan y datos que se conservan al cerrar sesión.
+
+Criterio de cierre:
+- Perfil muestra únicamente información soportada por contratos reales.
+- Cerrar sesión no mezcla datos entre docentes ni elimina eventos sin una política explícita.
+
+FASE 10 — Sugerencia de actividades
+
+Objetivo:
+Permitir proponer una actividad cuando no existe en el catálogo.
+
+Trabajo:
+1. Añadir “Sugerir una actividad” dentro del selector.
+2. Solicitar nombre y descripción; incluir justificación solo cuando se resuelva
+   su representación contractual.
+3. Enviar la sugerencia y mostrar estado pendiente.
+4. No agregarla automáticamente al catálogo.
+5. Contemplar Pending, Approved, Rejected y Cancelled, disponibles en consulta.
+
+Dependencias:
+- POST, GET, PATCH y DELETE /activity-suggestions, ya documentados.
+
+Elementos por definir:
+- Resolución de la justificación funcional ausente en el payload backend.
+- Alcance MVP para editar o cancelar sugerencias Pending y cancelar Approved.
+- Textos de UI para conflictos 409 y estados Rejected/Cancelled.
+- Actualización del catálogo después de que una sugerencia sea aprobada.
+
+Criterio de cierre:
+- La sugerencia se envía sin alterar el catálogo oficial.
+- La UI presenta estados comprensibles sin exponer detalles técnicos.
+
+FASE 11 — Endurecimiento del MVP
+
+Objetivo:
+Validar el conjunto completo antes de distribución.
+
+Trabajo:
+1. Ejecutar pruebas de los flujos críticos con y sin conexión.
+2. Probar recreación de Activity, suspensión del proceso y reinicio del dispositivo.
+3. Probar reintentos, timeouts, respuestas accepted/ignored/rejected y errores 4xx/5xx.
+4. Probar múltiples sesiones del usuario autenticado en un mismo batch.
+5. Verificar accesibilidad, textos, estados de carga y acciones principales.
+6. Verificar que no se solicitan permisos de salud ni wearables.
+7. Verificar HTTPS y configuración de ambiente para producción.
+8. Eliminar dependencias de UUID y rutas fijas usadas durante el prototipo.
+9. Ejecutar pruebas unitarias, instrumentadas y ensamblado de depuración y release.
+
+Elementos por definir:
+- Matriz de dispositivos, versiones Android y condiciones de red soportadas.
+- Criterios cuantitativos mínimos de cobertura y rendimiento.
+- Configuración, credenciales y procedimiento de validación del ambiente release.
+- Criterios de aceptación final y responsable de aprobar cada flujo del MVP.
+
+Criterio de cierre:
+- Flujos críticos cubiertos por pruebas automatizadas y manuales.
+- No hay pérdida de eventos en escenarios offline o reintentos.
+- La aplicación no muestra errores técnicos HTTP.
+- La configuración de producción usa HTTPS.
+- El MVP cumple los escenarios acordados en AGENTS.md.
+
+5. ORDEN DE ENTREGA RECOMENDADO
+
+Hito 1 — Acceso funcional:
+Fases 0 y 1.
+
+Hito 2 — Registro en vivo offline-first:
+Fases 2, 3 y 4.
+
+Hito 3 — Clasificación y registro retrospectivo:
+Fases 5 y 6.
+
+Hito 4 — Consulta y recuperación:
+Fases 7 y 8.
+
+Hito 5 — Funciones complementarias y estabilización:
+Fases 9, 10 y 11.
+
+No debe iniciarse una fase que dependa de contratos backend inexistentes. Si un contrato sigue pendiente, se puede trabajar en modelos, reglas y UI con dobles de prueba, pero no declarar el flujo integrado como terminado.
