@@ -24,7 +24,7 @@ import co.edu.unicauca.teachlog.presentation.auth.login.LoginScreen
 import co.edu.unicauca.teachlog.presentation.auth.login.LoginViewModel
 import co.edu.unicauca.teachlog.presentation.forms.FormScreen
 import co.edu.unicauca.teachlog.presentation.forms.FormViewModel
-import co.edu.unicauca.teachlog.presentation.home.HomeScreen
+import co.edu.unicauca.teachlog.presentation.main.MainScreen
 import co.edu.unicauca.teachlog.presentation.splash.SplashViewModel
 import co.edu.unicauca.teachlog.presentation.splash.SplashScreen
 import co.edu.unicauca.teachlog.presentation.splash.SplashState
@@ -125,7 +125,7 @@ fun AppNavGraph(viewModel: LoginViewModel){
         }
 
         composable(Routes.HOME){
-            HomeScreen()
+            MainScreen()
         }
     }
 }

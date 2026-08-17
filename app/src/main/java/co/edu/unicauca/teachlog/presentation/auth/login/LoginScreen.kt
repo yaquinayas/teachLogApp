@@ -13,6 +13,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,12 @@ fun LoginScreen(viewModel: LoginViewModel,
 
     var email by remember { mutableStateOf("") }
     var password by remember {mutableStateOf("")}
+
+    LaunchedEffect(state) {
+        if (state is LoginState.Success) {
+            onLoginSuccess()
+        }
+    }
 
     Column (
         modifier = Modifier
@@ -73,7 +80,7 @@ fun LoginScreen(viewModel: LoginViewModel,
         when (state){
             is LoginState.Idle -> {}
             is LoginState.Loading -> CircularProgressIndicator()
-            is LoginState.Success ->  onLoginSuccess()
+            is LoginState.Success -> {}
             is LoginState.Error -> Text("Error: ${(state as LoginState.Error).message}")
 
         }
