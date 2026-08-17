@@ -328,7 +328,8 @@ Objetivo:
 Permitir seleccionar y cambiar actividades con baja fricción.
 
 Trabajo:
-1. Integrar el catálogo oficial de actividades.
+1. ✅ Integrar el catálogo oficial de actividades mediante API, caché Room por
+   docente, paginación y fallback offline.
 2. Crear un selector reutilizable con búsqueda, recientes y listado completo.
 3. Abrirlo desde inicio, sesión activa, sesión pausada y posteriormente desde el editor temporal.
 4. Generar ActivityStarted al iniciar o cambiar la actividad activa.
@@ -339,14 +340,14 @@ Dependencias:
 - GET /activity-definitions y GET /activity-definitions/{id}, ya documentados.
 
 Elementos por definir:
-- ⚠️ Decisión pendiente antes de implementar: política de caché, actualización y
-  disponibilidad offline del catálogo.
-- ⚠️ Decisión pendiente antes de implementar: criterio y persistencia local de
-  “actividades recientes”.
-- ⚠️ Decisión pendiente antes de implementar: comportamiento si una actividad
-  queda inactiva después de haber sido usada.
-- ⚠️ Decisión pendiente antes de implementar: paginación y disparador de búsqueda
-  para limit/offset.
+- ✅ Decisión tomada: catálogo persistido en Room; se actualiza al abrir el
+  selector con red y se usa el caché cuando no hay conexión.
+- ✅ Decisión tomada: últimas 5 actividades utilizadas por docente, ordenadas por
+  último uso y persistidas localmente.
+- ✅ Decisión tomada: una actividad inactiva se conserva en sesiones históricas,
+  pero no puede seleccionarse para sesiones nuevas.
+- ✅ Decisión tomada: páginas de 20, carga incremental y búsqueda remota con
+  debounce de 300 ms a partir de 2 caracteres.
 
 Criterio de cierre:
 - El selector se reutiliza en todos los puntos previstos.
