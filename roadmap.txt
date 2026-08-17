@@ -45,16 +45,18 @@ Confirmado por el contrato backend vigente:
   el borrador editable y permitir corregir y reenviar sin reconstruirlo.
 - La detección de sesión abandonada corresponde al cliente mediante un umbral
   configurable SESSION_RECOVERY_THRESHOLD_HOURS.
+- capture_mode acepta LIVE o RETROSPECTIVE, se fija mediante SessionStarted y se
+  devuelve en las consultas de sesión.
+- SessionCancelled permite cancelar sesiones Started o Paused ya sincronizadas.
+- Una sesión puede quedar COMPLETED con clasificación pendiente. En ese caso la
+  aplicación abre el editor temporal y mantiene la acción Completar disponible
+  si el usuario sale del editor.
 
 Elementos transversales todavía por definir:
 - URLs concretas por ambiente y mecanismo de configuración segura.
 - Renovación/expiración del JWT y comportamiento ante 401 durante sincronización.
 - Estrategia concreta de persistencia local, planificación de reintentos y tamaño
   máximo de lote elegido por el cliente.
-- Contrato para diferenciar capture_mode LIVE y RETROSPECTIVE; no aparece en los
-  eventos ni respuestas vigentes.
-- Evento u operación exacta para descartar/cancelar una sesión. El estado
-  Cancelled existe en lectura, pero el contrato no documenta cómo producirlo.
 - Regla para detectar solapamientos entre sesiones antes de escribir y forma de
   identificar el periodo conflictivo; el listado permite consultar rangos, pero
   no existe un endpoint específico de validación.
@@ -105,6 +107,9 @@ Elementos por definir:
 - Tecnología y esquema de persistencia local. R/Room + sqlite
 - Política de sincronización, reintentos y tamaño de batch. R/ Los eventos se persisten siempre localmente antes de cualquier intento de sincronización. Se solicitará sincronización cuando se complete una sesión, aproximadamente cada 15 minutos mientras existan eventos pendientes y cuando se recupere la conectividad. Todas las condiciones utilizarán un único mecanismo de sincronización para evitar ejecuciones concurrentes. La sincronización requiere cualquier conexión de red disponible, sin restricción a Wi-Fi. Se enviarán lotes de máximo 50 eventos y una ejecución podrá procesar sucesivos lotes hasta vaciar la cola. Los errores de red, timeout y 5xx conservarán los eventos como PENDING y utilizarán reintentos con backoff exponencial. Los eventos accepted e ignored pasarán a SYNCED; los rejected por errores de dominio pasarán a ERROR y no se reintentarán indefinidamente sin corrección.
 - Modelos de dominio y mapeos entre almacenamiento, red y presentación.
+  R/ Definidos en docs/client-model-contracts.md e implementados inicialmente
+  en domain/model. Los mapeos concretos de Room y Retrofit se incorporarán con
+  esas dependencias en las fases correspondientes.
 
 Criterio de cierre:
 - Contratos disponibles y revisados.

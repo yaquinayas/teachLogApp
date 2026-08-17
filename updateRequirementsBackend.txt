@@ -71,7 +71,8 @@ Todo evento debe incluir:
       "device_id": "texto",
       "sequence_number": 1,
       "occurred_at": "2026-08-12T14:00:00Z",
-      "event_type": "SessionStarted"
+      "event_type": "SessionStarted",
+      "capture_mode": "LIVE"
     }
 
 - event_id: UUID único e inmutable del evento. Debe generarse una sola vez en
@@ -114,6 +115,8 @@ el funcionamiento offline-first. No se deben regenerar al reintentar.
 
 SessionStarted debe ser el primer evento cronológico de una sesión nueva. La
 sesión se crea implícitamente; no existe un endpoint separado para crearla.
+capture_mode acepta LIVE o RETROSPECTIVE. Si se omite se utiliza LIVE para
+compatibilidad. El valor pertenece a la sesión y no puede cambiarse después.
 
 
 4.2 Iniciar o cambiar la actividad activa
@@ -244,6 +247,25 @@ El segment_id debe existir dentro de la sesión.
 
 started_at debe ser anterior a ended_at. Todos los segmentos existentes deben
 estar cerrados y completamente contenidos dentro del nuevo rango de sesión.
+
+
+4.9 Cancelar o descartar una sesión sincronizada
+
+    {
+      "event_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9",
+      "session_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "device_id": "mobile-installation-01",
+      "sequence_number": 9,
+      "occurred_at": "2026-08-12T14:20:00Z",
+      "event_type": "SessionCancelled",
+      "reason": "Sesión de prueba"
+    }
+
+SessionCancelled se admite para sesiones Started o Paused. Cierra el segmento
+activo, establece ended_at y conserva eventos y segmentos como historial. No
+puede aplicarse a una sesión Completed. reason es opcional y se conserva en el
+payload histórico del evento. Si la sesión nunca fue sincronizada, el cliente
+puede descartarla únicamente de su almacenamiento local.
 
 
 5. EJEMPLO DE UN BATCH COMPLETO
@@ -529,6 +551,7 @@ Resumen de sesión:
     {
       "id": "UUID",
       "state": "Completed",
+      "capture_mode": "LIVE",
       "started_at": "2026-08-12T14:00:00Z",
       "ended_at": "2026-08-12T15:00:00Z",
       "total_duration_seconds": 3600,

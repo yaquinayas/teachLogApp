@@ -346,6 +346,12 @@ Estado de clasificación: PARTIALLY_CLASSIFIED
 No es necesario persistir ClassificationState como columna si puede
 derivarse correctamente de la información del timeline/segmentos.
 
+Al finalizar se registra primero SessionCompleted. Si el estado derivado es
+UNCLASSIFIED o PARTIALLY_CLASSIFIED, se abre el editor temporal. Salir del
+editor no revierte la finalización: la sesión permanece COMPLETED y aparece
+como pendiente para completarla posteriormente. Los intervalos de pausa no
+requieren clasificación.
+
 20. Perfil
 
 PERFIL | +–> Información personal | +–> Información
@@ -382,10 +388,14 @@ necesidad funcional real.
               +----------------+-------------------+
                                |
                                v
-                       EDITOR TEMPORAL
-                               |
-                               v
                            COMPLETED
+                               |
+             +-----------------+-----------------+
+             |                                   |
+       CLASSIFIED                    CLASIFICACIÓN PENDIENTE
+                                                 |
+                                                 v
+                                         EDITOR TEMPORAL
                                |
                                v
                            HISTORIAL
