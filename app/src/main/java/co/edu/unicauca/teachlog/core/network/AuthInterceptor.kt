@@ -10,14 +10,17 @@ class AuthInterceptor (
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
 
-        val token = runBlocking {
-            tokenStore.getTokenOnce()
+        val credentials = runBlocking {
+            tokenStore.getCredentialsOnce()
         }
 
         val request = chain.request().newBuilder().apply {
 
-            if (!token.isNullOrEmpty()){
-                addHeader("Authorization", "Bearer $token")
+            if (credentials != null){
+                header(
+                    "Authorization",
+                    "${credentials.tokenType} ${credentials.accessToken}",
+                )
             }
         }.build()
 

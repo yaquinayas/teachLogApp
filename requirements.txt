@@ -35,6 +35,26 @@ Todas las rutas salvo GET /health exigen un JWT RS256 en la cabecera
 Authorization. El backend valida firma, expiración, issuer y audience. El claim
 sub contiene el UUID del usuario y perms debe incluir el permiso requerido.
 
+El servicio de identidad local se encuentra en http://localhost:8080 y renueva
+credenciales mediante:
+
+    POST /auth/api/refresh
+    Content-Type: application/json
+
+    {
+      "token_refresh": "<refresh_token vigente>"
+    }
+
+Tanto el login como el refresh devuelven los campos access_token,
+refresh_token, token_type y expires_in.
+
+Los tokens son rotatorios. Después de un refresh exitoso el cliente debe
+reemplazar de forma atómica el access token y el refresh token almacenados. Ante
+un 401, el cliente coordina un único refresh, reintenta la petición original una
+sola vez y evita que varias solicitudes roten simultáneamente las credenciales.
+Si el refresh falla, elimina las credenciales y solicita autenticación de nuevo;
+los eventos locales pendientes se conservan.
+
 
 2. ESTRUCTURA GENERAL DEL BATCH
 ==============================
@@ -611,7 +631,8 @@ envolvente con total o next_page; el cliente controla limit y offset.
 - No hay límite explícito de eventos por batch.
 - No hay versionado de la API en la ruta.
 - GET /health no verifica PostgreSQL.
-- El servicio valida JWT, pero no realiza login ni emite tokens.
+- El Activity Tracking Service valida JWT, pero no realiza login ni emite tokens;
+  la emisión y renovación corresponden al servicio de identidad.
 
 __
 

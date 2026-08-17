@@ -9,7 +9,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun FormScreen (viewModel: FormViewModel) {
+fun FormScreen(
+    viewModel: FormViewModel,
+    onCompleted: () -> Unit,
+) {
     val snackbarHostState = remember { SnackbarHostState() }
     val state by viewModel.state.collectAsState()
     val answers = remember {mutableStateMapOf<String,String>()}
@@ -18,9 +21,15 @@ fun FormScreen (viewModel: FormViewModel) {
         when (state){
             is FormState.SuccessSubmitted -> {
                 snackbarHostState.showSnackbar("Formulario enviado")
+                onCompleted()
             }
             is FormState.Error -> {
                 snackbarHostState.showSnackbar("Error al enviar")
+            }
+            is FormState.CompletionPending -> {
+                snackbarHostState.showSnackbar(
+                    (state as FormState.CompletionPending).message,
+                )
             }
             else -> {}
         }
@@ -107,6 +116,7 @@ fun FormScreen (viewModel: FormViewModel) {
 
                                 viewModel.submitForm(
                                     formId = form.form_id,
+                                    versionId = form.id,
                                     version = form.version,
                                     answers = answers
                                 )
@@ -134,6 +144,22 @@ fun FormScreen (viewModel: FormViewModel) {
                 }
             }
 
+            is FormState.CompletingOnboarding -> {
+                Column {
+                    CircularProgressIndicator()
+                    Text("Confirmando encuesta...")
+                }
+            }
+
+            is FormState.CompletionPending -> {
+                Column {
+                    Text((state as FormState.CompletionPending).message)
+                    Button(onClick = viewModel::retryOnboardingCompletion) {
+                        Text("Reintentar")
+                    }
+                }
+            }
+
             is FormState.SuccessSubmitted -> {
                 Text("Formulario enviado")
             }
@@ -141,7 +167,6 @@ fun FormScreen (viewModel: FormViewModel) {
             is FormState.Error -> {
                 Text("Error")
             }
-            else -> {}
         }
     }
 }

@@ -5,16 +5,20 @@ import androidx.lifecycle.viewModelScope
 import co.edu.unicauca.teachlog.data.remote.dto.MetadataDto
 import co.edu.unicauca.teachlog.data.remote.dto.SubmitResponseDto
 import co.edu.unicauca.teachlog.domain.usecase.GetTodayFormUseCase
+import co.edu.unicauca.teachlog.domain.usecase.CompleteOnboardingUseCase
+import co.edu.unicauca.teachlog.domain.usecase.MarkOnboardingFormSubmittedUseCase
 import co.edu.unicauca.teachlog.domain.usecase.SubmitResponseUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class FormViewModel(
-    private val useCase: GetTodayFormUseCase
+    private val useCase: GetTodayFormUseCase,
+    private val submitUseCase: SubmitResponseUseCase,
+    private val markFormSubmittedUseCase: MarkOnboardingFormSubmittedUseCase,
+    private val completeOnboardingUseCase: CompleteOnboardingUseCase,
 ) : ViewModel() {
     private val _state = MutableStateFlow<FormState> (FormState.Loading)
-    private lateinit var submitUseCase : SubmitResponseUseCase
     val state: StateFlow<FormState> = _state
 
     init {
@@ -32,12 +36,9 @@ class FormViewModel(
         }
     }
 
-    fun setSubmitUseCase(useCase : SubmitResponseUseCase){
-        this.submitUseCase = useCase
-    }
-
     fun submitForm(
         formId: String,
+        versionId: String,
         version: Int,
         answers: Map<String, String>
     ){
@@ -54,13 +55,31 @@ class FormViewModel(
                     )
                 )
 
-                submitUseCase(request)
-
-                _state.value = FormState.SuccessSubmitted
+                submitUseCase(formId, versionId, request)
+                markFormSubmittedUseCase()
+                completeOnboarding()
 
             } catch (e: Exception){
                 _state.value = FormState.Error("Error enviando respuestas")
             }
+        }
+    }
+
+    fun retryOnboardingCompletion() {
+        viewModelScope.launch {
+            completeOnboarding()
+        }
+    }
+
+    private suspend fun completeOnboarding() {
+        _state.value = FormState.CompletingOnboarding
+        try {
+            completeOnboardingUseCase()
+            _state.value = FormState.SuccessSubmitted
+        } catch (_: Exception) {
+            _state.value = FormState.CompletionPending(
+                "La respuesta fue guardada. Falta confirmar la encuesta.",
+            )
         }
     }
 

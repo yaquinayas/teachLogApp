@@ -612,3 +612,7 @@ envolvente con total o next_page; el cliente controla limit y offset.
 - No hay versionado de la API en la ruta.
 - GET /health no verifica PostgreSQL.
 - El servicio valida JWT, pero no realiza login ni emite tokens.
+Update:
+- Ya emite tokens refresh en localhost:8080/auth/api/refresh . Necesita se envie el token_refresh en el body
+- El login ahora entrega access_token, refresh_token, token_type, expires_in
+- Es necesario guardar el refresh token y el access token cada vez que se use el endpoint refresh porque cambian dado que no se realizo persistencia en bd en el backend de authservice

@@ -25,7 +25,8 @@ Restricciones de alcance:
 - No exponer en la UI términos técnicos como evento, segmento, timeline, ActivityDefinition o SessionStarted.
 - No añadir notas de sesión ni notas por actividad. Si el backend admite notes, enviar null u omitirlo según el contrato.
 - El cronómetro es una representación visual; los timestamps y eventos son la fuente de verdad.
-- Permitir sesiones sin actividad y clasificación posterior.
+- Toda sesión en vivo debe seleccionar una actividad antes de iniciar. La
+  clasificación posterior se mantiene para correcciones y distribución parcial.
 - No resolver solapamientos automáticamente.
 - No incluir Health Connect ni wearables en el MVP.
 
@@ -53,18 +54,50 @@ Confirmado por el contrato backend vigente:
   si el usuario sale del editor.
 
 Elementos transversales todavía por definir:
-- URLs concretas por ambiente y mecanismo de configuración segura.
-- Renovación/expiración del JWT y comportamiento ante 401 durante sincronización.
-- Estrategia concreta de persistencia local, planificación de reintentos y tamaño
-  máximo de lote elegido por el cliente.
-- Regla para detectar solapamientos entre sesiones antes de escribir y forma de
-  identificar el periodo conflictivo; el listado permite consultar rangos, pero
-  no existe un endpoint específico de validación.
-- Contrato del servicio de identidad/perfil y política de cierre de sesión con
-  datos pendientes.
-- El formulario funcional pide justificación para sugerencias, pero el backend
-  solo admite proposed_name y proposed_description. Debe decidirse si la
-  justificación se integra en la descripción o se amplía el contrato.
+- ✅ Decisión tomada: URLs locales confirmadas; producción usará URLs de Cloud
+  Run suministradas mediante configuración de ambiente. Pendiente de implementar.
+- ✅ Decisión tomada: el servicio de identidad renueva credenciales mediante
+  POST /auth/api/refresh. Access token y refresh token son rotatorios y se
+  reemplazan atómicamente. Ante 401 se coordina un único refresh y se reintenta
+  la petición una sola vez; si falla, se vuelve a Login conservando la outbox.
+  Pendiente de implementar.
+- ✅ Decisión tomada: Room sobre SQLite, outbox, sincronización única, lotes de
+  50 eventos y backoff exponencial. Pendiente de implementar.
+- ✅ Decisión tomada: antes de enviar se validan conflictos contra los datos
+  locales, incluidos los pendientes. El backend realiza la validación definitiva
+  contra datos remotos. Su respuesta de conflicto incluye el identificador,
+  inicio y fin de la sesión existente; la UI muestra ese periodo y conserva el
+  borrador para corregirlo o cancelarlo.
+- ✅ Decisión tomada: el Perfil del MVP usa el email del JWT. Al cerrar sesión se
+  intenta sincronizar si existen pendientes y hay red, pero un fallo no bloquea
+  la salida. Se eliminan las credenciales y se conservan sesiones y eventos
+  aislados por `teacher_id`, incluida una sesión activa. Cuando el mismo docente
+  vuelve a autenticarse se recupera su estado y continúa la sincronización.
+- ✅ Decisión tomada: las sugerencias del MVP solo solicitan nombre y descripción;
+  no se añade ni se integra un campo de justificación.
+- ✅ Decisión tomada: una sesión en vivo requiere seleccionar una actividad antes
+  de generar `SessionStarted`; inmediatamente después se genera
+  `ActivityStarted`. Por tanto, una pausa siempre tiene una actividad anterior
+  que `SessionResumed` puede reutilizar.
+- ✅ Decisión tomada: con red se valida la sesión activa local y remota antes de
+  iniciar. Sin red se valida únicamente la fuente local y se permite iniciar;
+  la reconciliación remota ocurre al recuperar conectividad sin eliminar datos.
+- ✅ Contrato propuesto para validar con backend: un solapamiento responde
+  `HTTP 409 Conflict` con el siguiente cuerpo:
+
+      {
+        "error": "La sesión se solapa con una sesión existente",
+        "code": "SESSION_TIME_OVERLAP",
+        "conflict": {
+          "session_id": "UUID",
+          "started_at": "RFC3339",
+          "ended_at": "RFC3339"
+        }
+      }
+
+  `code` es estable para decisiones del cliente; `error` es informativo; y
+  `conflict` permite mostrar el periodo existente. El contrato queda sujeto a
+  ajuste cuando backend confirme nombres definitivos.
 
 No se deben inventar contratos ausentes en el cliente. Cada fase indica sus
 propios elementos por definir y no puede declararse integrada mientras conserve
@@ -84,6 +117,12 @@ Las pruebas no deben depender exclusivamente del backend real. Los contratos HTT
 
 4. FASES DE DESARROLLO
 
+Estados:
+- ✅ Terminado.
+- ⬜ Pendiente.
+- ⚠️ Decisión pendiente antes de implementar.
+- ✅ Decisión tomada: definición confirmada, pendiente de implementar.
+
 Para hacer las validaciones de integración total puedes usar localhost:8082 corresponde al servicio de tracking
 localhost:8080 para el de auth. Estas pruebas no reemplazan los test que usualmente hacemos para ir validando por fases pero sirven para asegurar el flujo
 El servicio de formularios localhost:8081.
@@ -95,27 +134,42 @@ Objetivo:
 Estabilizar el punto de partida y cerrar decisiones que condicionan la implementación.
 
 Trabajo:
-1. Registrar qué cambios locales actuales pertenecen al estado válido del proyecto.
-2. Documentar los ambientes y URLs de autenticación, formularios y tracking.
-3. Definir los contratos pendientes enumerados en la sección 2.
-4. Definir modelos conceptuales del cliente para sesión, distribución temporal, actividad, evento pendiente y estados funcional/de sincronización.
-5. Definir la estrategia de persistencia local y sincronización periódica.
-6. Definir la estrategia de obtención de dependencias respetando las capas actuales, sin cambiar la arquitectura sin aprobación.
+1. ✅ Registrar qué cambios locales actuales pertenecen al estado válido del proyecto.
+2. ✅ Documentar los ambientes y URLs locales de autenticación, formularios y tracking.
+3. ✅ Definir los contratos transversales enumerados en la sección 2.
+4. ✅ Definir modelos conceptuales del cliente para sesión, distribución temporal,
+   actividad, evento pendiente y estados funcional/de sincronización.
+5. ✅ Decisión tomada: usar Room sobre SQLite y una outbox procesada por un único
+   mecanismo de sincronización con lotes de 50 eventos y reintentos con backoff.
+   Su implementación corresponde a la Fase 2.
+6. ✅ Decisión tomada: mantener obtención manual de dependencias y concentrar su
+   construcción en un composition root de la aplicación. No se incorporará un
+   framework de inyección de dependencias durante el MVP. Su implementación será
+   incremental cuando se añadan repositorios de cada fase.
 
 Elementos por definir:
-- URLs concretas de cada servicio por ambiente. R/Ya respondido
-- Tecnología y esquema de persistencia local. R/Room + sqlite
-- Política de sincronización, reintentos y tamaño de batch. R/ Los eventos se persisten siempre localmente antes de cualquier intento de sincronización. Se solicitará sincronización cuando se complete una sesión, aproximadamente cada 15 minutos mientras existan eventos pendientes y cuando se recupere la conectividad. Todas las condiciones utilizarán un único mecanismo de sincronización para evitar ejecuciones concurrentes. La sincronización requiere cualquier conexión de red disponible, sin restricción a Wi-Fi. Se enviarán lotes de máximo 50 eventos y una ejecución podrá procesar sucesivos lotes hasta vaciar la cola. Los errores de red, timeout y 5xx conservarán los eventos como PENDING y utilizarán reintentos con backoff exponencial. Los eventos accepted e ignored pasarán a SYNCED; los rejected por errores de dominio pasarán a ERROR y no se reintentarán indefinidamente sin corrección.
-- Modelos de dominio y mapeos entre almacenamiento, red y presentación.
+- ✅ Decisión tomada: URLs locales: autenticación `localhost:8080`, formularios
+  `localhost:8081` y tracking `localhost:8082`. En el emulador Android se usa
+  `10.0.2.2`. Las URLs Cloud Run se suministrarán por configuración de ambiente.
+- ✅ Decisión tomada: persistencia local con Room sobre SQLite. Pendiente de
+  implementar en la Fase 2.
+- ✅ Decisión tomada: los eventos se persisten siempre localmente antes de
+  sincronizar. Se solicita sincronización al completar una sesión, cada 15
+  minutos mientras haya pendientes y al recuperar conectividad, usando un único
+  mecanismo sin ejecuciones concurrentes y cualquier red disponible. Se procesan
+  lotes sucesivos de máximo 50 eventos. Red, timeout y 5xx conservan `PENDING`
+  con backoff exponencial; `accepted` e `ignored` pasan a `SYNCED`; rechazos de
+  dominio pasan a `ERROR`.
+- ✅ Modelos de dominio y mapeos entre almacenamiento, red y presentación.
   R/ Definidos en docs/client-model-contracts.md e implementados inicialmente
   en domain/model. Los mapeos concretos de Room y Retrofit se incorporarán con
   esas dependencias en las fases correspondientes.
 
 Criterio de cierre:
-- Contratos disponibles y revisados.
-- Modelos e invariantes documentados.
-- Alcance del MVP confirmado.
-- Proyecto base compilable.
+- ✅ Contratos disponibles y revisados.
+- ✅ Modelos e invariantes documentados.
+- ✅ Alcance del MVP confirmado.
+- ✅ Proyecto base compilable.
 
 FASE 1 — Flujo de acceso, encuesta inicial y navegación base
 
@@ -123,31 +177,57 @@ Objetivo:
 Implementar el flujo APP -> autenticación -> encuesta obligatoria -> aplicación principal.
 
 Trabajo:
-1. Conservar el login y la persistencia de token existentes.
-2. Corregir la navegación para eliminar la pantalla de login del back stack después de autenticarse.
-3. Consultar el estado de encuesta asociado al usuario autenticado.
-4. Reutilizar y ajustar el formulario dinámico actual como encuesta inicial.
-5. Persistir la respuesta en backend y entrar a Home solo tras confirmación válida.
-6. Crear la navegación principal con Inicio, Historial y Perfil.
-7. Mantener Historial y Perfil como estados mínimos hasta sus fases funcionales.
+1. ✅ Conservar el login e implementar persistencia rotatoria de credenciales.
+   Ante 401 se coordina un único refresh, se reemplazan access/refresh token de
+   forma atómica y se reintenta la petición original una sola vez. Si falla, se
+   eliminan las credenciales.
+2. ✅ Corregir la navegación para eliminar Login del back stack después de autenticarse.
+3. ✅ Consultar el estado de encuesta asociado al usuario autenticado, usando
+   caché `Completed` aislada por `teacher_id` y backend cuando no está completada.
+4. ✅ Reutilizar el formulario dinámico actual como encuesta inicial. La consulta
+   usa el `form_id` configurado y el envío construye la ruta con `form_id` e `id`
+   recibidos.
+5. ✅ Persistir primero la respuesta del formulario y después completar
+   onboarding. Si el PATCH falla, se conserva un pendiente por `teacher_id` y se
+   reintenta sin reenviar la respuesta del formulario.
+6. ⬜ Crear la navegación principal con Inicio, Historial y Perfil.
+7. ⬜ Mantener Historial y Perfil como estados mínimos hasta sus fases funcionales.
 
 Dependencias:
 - GET y PATCH /users/me/onboarding, ya documentados.
-- Contrato de envío del formulario sin UUID fijos en la ruta.
+- ✅ Decisión tomada: durante el MVP se configura estáticamente el `form_id`
+  usado por `GET /forms/{form_id}/last_version`. La respuesta contiene, entre
+  otros campos, `id` (identificador de la versión) y `form_id`; ambos valores se
+  conservan para construir la ruta de envío:
+  `POST /forms/{form_id}/versions/{id}/saveresponse`.
 
 Elementos por definir:
-- Relación entre completar el formulario dinámico existente y ejecutar PATCH
-  /users/me/onboarding.
-- Fuente contractual del identificador de formulario y de sus preguntas.
-- Uso de caché local del estado Completed sin reemplazar la verificación backend.
-- Tratamiento de token expirado durante la comprobación inicial.
+- ✅ Decisión tomada: el formulario dinámico actual corresponde a la encuesta
+  inicial. Solo después de que el servicio de formularios confirme el
+  almacenamiento de la respuesta se ejecuta `PATCH /users/me/onboarding` para
+  cambiar su estado.
+- ✅ Decisión tomada: durante el MVP el identificador del formulario se mantiene
+  estático en la configuración del cliente. Las preguntas, el identificador de
+  versión `id`, el `form_id` y `version` proceden de la respuesta de
+  `GET /forms/{form_id}/last_version`.
+- ✅ Decisión tomada: si el estado local no es `Completed`, se consulta
+  `GET /users/me/onboarding`. Si backend devuelve `Pending`, se muestra la
+  encuesta; si devuelve `Completed`, se omite y se actualiza la caché local. Tras
+  completar el formulario y confirmar el PATCH, se almacena `Completed`
+  localmente.
+- ✅ Decisión tomada: ante access token expirado se ejecuta un único refresh,
+  se reemplazan ambos tokens y se reintenta la comprobación una vez. Si el
+  refresh falla, se eliminan las credenciales y se vuelve a Login.
 
 Criterio de cierre:
-- Usuario sin token llega a Login.
-- Usuario autenticado con encuesta pendiente llega a la encuesta.
-- Usuario con encuesta completada llega a Home.
-- El estado sobrevive a reinstalación o cambio de dispositivo porque procede del backend.
-- La navegación inferior conserva únicamente los tres destinos acordados.
+- ⬜ Usuario sin token llega a Login. Pendiente de validación manual.
+- ⬜ Usuario autenticado con encuesta pendiente llega a la encuesta. Pendiente
+  de validación contra servicios locales.
+- ⬜ Usuario con encuesta completada llega a Home. Pendiente de validación contra
+  servicios locales.
+- ⬜ El estado sobrevive a reinstalación o cambio de dispositivo porque procede
+  del backend. Pendiente de prueba manual.
+- ⬜ La navegación inferior conserva únicamente los tres destinos acordados.
 
 FASE 2 — Persistencia local offline-first y generación de eventos
 
@@ -172,11 +252,22 @@ Dependencias:
 - URL por ambiente del Activity Tracking Service.
 
 Elementos por definir:
-- Librería y esquema local de sesiones, distribuciones y outbox de eventos.
-- Alcance exacto de sequence_number: contador por instalación/dispositivo.
-- Programación de sincronización, backoff, restricciones de red y tamaño de lote.
-- Política ante 401/403 y ante eventos rejected o ausentes en un HTTP 200.
-- Conservación o separación de datos locales al cambiar de usuario.
+- ✅ Decisión tomada: Room sobre SQLite para sesiones, distribución y outbox.
+  El esquema concreto se implementará y validará en esta fase.
+- ✅ Decisión tomada: `sequence_number` es un contador `Long` creciente y
+  persistente por instalación/dispositivo; no se reinicia al cerrar sesión ni al
+  cambiar de usuario.
+- ✅ Decisión tomada: sincronización única con cualquier red disponible, al
+  completar una sesión, al recuperar conectividad y aproximadamente cada 15
+  minutos mientras haya pendientes; lotes máximos de 50 y backoff exponencial.
+- ✅ Decisión tomada: ante 401 se ejecuta un único refresh y se reintenta el
+  batch una vez; si falla, la outbox se conserva y se solicita autenticación.
+  Un 403 es no recuperable automáticamente y pasa a ERROR. Solo accepted e
+  ignored pasan a SYNCED; rejected de dominio pasa a ERROR y IDs ausentes
+  permanecen PENDING.
+- ✅ Decisión tomada: sesiones, segmentos y outbox se aíslan por `teacher_id`.
+  Cerrar sesión elimina credenciales, no los datos pendientes ni una sesión
+  activa. Solo se recuperan y sincronizan al autenticar al mismo docente.
 
 Criterio de cierre:
 - Se pueden crear eventos sin red y permanecen tras reiniciar la aplicación.
@@ -187,12 +278,14 @@ Criterio de cierre:
 FASE 3 — Home y sesión en vivo básica
 
 Objetivo:
-Permitir iniciar, visualizar, pausar, reanudar y finalizar una sesión sin actividad obligatoria.
+Permitir iniciar, visualizar, pausar, reanudar y finalizar una sesión con una
+actividad inicial obligatoria.
 
 Trabajo:
 1. Implementar Home sin sesión con acción principal “Iniciar sesión” y secundaria “Registrar actividad pasada”.
-2. Permitir iniciar inmediatamente sin actividad.
-3. Generar SessionStarted como primer evento cronológico de la sesión.
+2. Exigir la selección de una actividad antes de iniciar.
+3. Generar `SessionStarted` como primer evento cronológico y `ActivityStarted`
+   inmediatamente después con la actividad seleccionada.
 4. Implementar Home con sesión activa, hora de inicio, actividad actual y cronómetro derivado de timestamps.
 5. Implementar SessionPaused.
 6. Implementar SessionResumed con la misma actividad o sin actividad según las reglas del backend.
@@ -200,10 +293,15 @@ Trabajo:
 8. Mantener visibles de forma discreta los estados de sincronización.
 
 Elementos por definir:
-- Estado inicial del resumen antes de emitir SessionCompleted.
-- Comportamiento de SessionResumed sin actividad cuando no existe segmento
-  anterior, caso que el backend rechaza.
-- Fuente de reconciliación entre sesión local y GET /activity-sessions/active.
+- ✅ Decisión tomada: al finalizar se persiste primero `SessionCompleted`. Después
+  se abre el resumen o directamente el editor si existe tiempo sin clasificar.
+- ✅ Decisión tomada: toda sesión tiene un segmento inicial. La secuencia de
+  estado es `SessionStarted`, `SessionPaused`, `SessionResumed`; al reanudar con
+  actividad nula backend reutiliza la actividad del segmento anterior.
+- ✅ Decisión tomada: antes de crear una sesión se comprueba primero una sesión
+  activa local. Con red también se consulta `GET /activity-sessions/active`; si
+  existe, se recupera y no se crea otra. Sin red se permite iniciar tras la
+  validación local y se reconcilia al recuperar conectividad.
 - Textos y representación visual definitiva de STARTED, PAUSED y errores offline.
 
 Criterio de cierre:
@@ -223,7 +321,7 @@ Trabajo:
 3. Abrirlo desde inicio, sesión activa, sesión pausada y posteriormente desde el editor temporal.
 4. Generar ActivityStarted al iniciar o cambiar la actividad activa.
 5. Generar un segment_id nuevo cuando corresponda.
-6. Mantener la posibilidad de continuar sin actividad.
+6. Al reanudar, continuar con la actividad anterior o seleccionar otra.
 
 Dependencias:
 - GET /activity-definitions y GET /activity-definitions/{id}, ya documentados.
@@ -286,13 +384,16 @@ Trabajo:
 Dependencias:
 - GET /activity-sessions con started_from/started_to para apoyar la consulta de
   sesiones existentes, además de la fuente local.
-- Contrato backend pendiente para representar capture_mode.
+- `capture_mode` LIVE o RETROSPECTIVE ya está documentado.
 
 Elementos por definir:
-- Representación contractual de LIVE frente a RETROSPECTIVE.
+- ✅ Decisión tomada: `SessionStarted` fija `capture_mode` en LIVE o RETROSPECTIVE
+  y el valor no cambia durante la sesión.
 - Secuencia exacta de eventos para crear una sesión retrospectiva ya completada.
-- Regla de solapamiento entre sesiones y fuente autoritativa cuando hay datos
-  locales aún no sincronizados.
+- ✅ Decisión tomada: se validan primero las sesiones locales, incluidas las no
+  sincronizadas. El backend es la validación definitiva para datos remotos y su
+  error `409 SESSION_TIME_OVERLAP` identifica la sesión y el rango conflictivo.
+  El borrador se conserva.
 - Zona horaria, cambios de fecha y selección de instantes ambiguos.
 
 Criterio de cierre:
@@ -343,15 +444,22 @@ Trabajo:
 7. Incluir sesiones sin clasificar, sin finalizar o requisitos de encuesta pendientes.
 
 Dependencias:
-- Umbral cliente configurable SESSION_RECOVERY_THRESHOLD_HOURS.
+- Umbral cliente configurable `SESSION_RECOVERY_THRESHOLD_HOURS`, inicialmente 4.
 - GET /activity-sessions/active para reconciliación remota.
-- Regla y operación de descarte todavía no documentadas.
+- `SessionCancelled` para cancelar sesiones Started o Paused sincronizadas.
 
 Elementos por definir:
-- Valor inicial y unidad de SESSION_RECOVERY_THRESHOLD_HOURS.
-- Precedencia entre una sesión local abierta y la sesión activa remota.
-- Evento u operación backend para producir el estado Cancelled.
-- Política ante una sesión abierta en otro dispositivo.
+- ✅ Decisión tomada: `SESSION_RECOVERY_THRESHOLD_HOURS` es un parámetro de
+  configuración expresado en horas, con valor inicial 4.
+- ✅ Decisión tomada: antes de iniciar se comprueba la sesión local activa y se
+  consulta `GET /activity-sessions/active` cuando hay red; cualquier sesión
+  existente se recupera en lugar de crear una nueva. Sin red se permite iniciar
+  después de la comprobación local y se reconcilia posteriormente.
+- ✅ Decisión tomada: `SessionCancelled` produce el estado Cancelled para una
+  sesión Started o Paused sincronizada; una sesión nunca sincronizada puede
+  eliminarse únicamente del almacenamiento local.
+- ✅ Decisión tomada: el flujo impide iniciar otra sesión cuando backend informa
+  una activa creada en otro dispositivo; se recupera la sesión existente.
 
 Criterio de cierre:
 - Reiniciar el proceso no pierde una sesión abierta.
@@ -371,15 +479,20 @@ Trabajo:
 5. Volver a Login limpiando el back stack.
 
 Dependencias:
-- Contrato de perfil.
-- Política de cierre de sesión con eventos pendientes.
+- Email disponible en el JWT para el Perfil del MVP.
+- Política de cierre de sesión con aislamiento local por `teacher_id`.
 
 Elementos por definir:
-- Endpoint y campos disponibles para nombre, correo e información institucional.
-- Flujo de renovación/revocación del token.
-- Si cerrar sesión fuerza sincronización, conserva la cola aislada por usuario o
-  bloquea la salida cuando existen eventos pendientes.
-- Datos locales que se eliminan y datos que se conservan al cerrar sesión.
+- ✅ Decisión tomada: el Perfil del MVP muestra el email del JWT. Nombre e
+  información institucional quedan para una ampliación futura con contrato
+  backend propio.
+- ✅ Decisión tomada: el access token se renueva mediante refresh rotatorio. Al
+  cerrar sesión se eliminan localmente access token y refresh token; no existe
+  por ahora un endpoint documentado de revocación.
+- ✅ Decisión tomada: cerrar sesión intenta sincronizar si hay red, pero no
+  bloquea la salida si falla. La cola queda aislada por `teacher_id`.
+- ✅ Decisión tomada: se eliminan credenciales y se conservan sesiones,
+  segmentos, outbox y sesión activa del docente para su recuperación posterior.
 
 Criterio de cierre:
 - Perfil muestra únicamente información soportada por contratos reales.
@@ -392,8 +505,7 @@ Permitir proponer una actividad cuando no existe en el catálogo.
 
 Trabajo:
 1. Añadir “Sugerir una actividad” dentro del selector.
-2. Solicitar nombre y descripción; incluir justificación solo cuando se resuelva
-   su representación contractual.
+2. Solicitar únicamente nombre y descripción.
 3. Enviar la sugerencia y mostrar estado pendiente.
 4. No agregarla automáticamente al catálogo.
 5. Contemplar Pending, Approved, Rejected y Cancelled, disponibles en consulta.
@@ -402,7 +514,8 @@ Dependencias:
 - POST, GET, PATCH y DELETE /activity-suggestions, ya documentados.
 
 Elementos por definir:
-- Resolución de la justificación funcional ausente en el payload backend.
+- ✅ Decisión tomada: no se solicitará justificación y no se ampliará el payload
+  backend.
 - Alcance MVP para editar o cancelar sugerencias Pending y cancelar Approved.
 - Textos de UI para conflictos 409 y estados Rejected/Cancelled.
 - Actualización del catálogo después de que una sugerencia sea aprobada.
@@ -426,6 +539,12 @@ Trabajo:
 7. Verificar HTTPS y configuración de ambiente para producción.
 8. Eliminar dependencias de UUID y rutas fijas usadas durante el prototipo.
 9. Ejecutar pruebas unitarias, instrumentadas y ensamblado de depuración y release.
+
+Tarea futura fuera del MVP:
+- ⬜ Incorporar en backend un endpoint que identifique el formulario de
+  onboarding vigente y su última versión. Cuando exista, eliminar el `form_id`
+  estático de la configuración del cliente y resolver ambos identificadores
+  mediante ese contrato.
 
 Elementos por definir:
 - Matriz de dispositivos, versiones Android y condiciones de red soportadas.

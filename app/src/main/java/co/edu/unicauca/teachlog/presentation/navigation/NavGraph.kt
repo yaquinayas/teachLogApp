@@ -3,13 +3,22 @@ package co.edu.unicauca.teachlog.presentation.navigation
 
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.*
+import co.edu.unicauca.teachlog.core.auth.JwtClaimsReader
+import co.edu.unicauca.teachlog.core.datastore.OnboardingDataStore
 import co.edu.unicauca.teachlog.core.datastore.TokenDataStore
 import co.edu.unicauca.teachlog.core.network.ServiceFactory
 import co.edu.unicauca.teachlog.data.repository.FormsRepositoryImpl
+import co.edu.unicauca.teachlog.data.repository.OnboardingRepositoryImpl
+import co.edu.unicauca.teachlog.domain.usecase.CompleteOnboardingUseCase
 import co.edu.unicauca.teachlog.domain.usecase.GetTodayFormUseCase
+import co.edu.unicauca.teachlog.domain.usecase.GetOnboardingStatusUseCase
+import co.edu.unicauca.teachlog.domain.usecase.MarkOnboardingFormSubmittedUseCase
 import co.edu.unicauca.teachlog.domain.usecase.SubmitResponseUseCase
 import co.edu.unicauca.teachlog.presentation.auth.login.LoginScreen
 import co.edu.unicauca.teachlog.presentation.auth.login.LoginViewModel
@@ -18,15 +27,30 @@ import co.edu.unicauca.teachlog.presentation.forms.FormViewModel
 import co.edu.unicauca.teachlog.presentation.home.HomeScreen
 import co.edu.unicauca.teachlog.presentation.splash.SplashViewModel
 import co.edu.unicauca.teachlog.presentation.splash.SplashScreen
-import okhttp3.Route
+import co.edu.unicauca.teachlog.presentation.splash.SplashState
 
 
 @Composable
 fun AppNavGraph(viewModel: LoginViewModel){
     val navController = rememberNavController()
-    val splashViewModel = SplashViewModel(
-        TokenDataStore(LocalContext.current)
-    )
+    val context = LocalContext.current.applicationContext
+    val tokenStore = remember { TokenDataStore(context) }
+    val onboardingRepository = remember {
+        OnboardingRepositoryImpl(
+            api = ServiceFactory.provideOnboardingApi(),
+            tokenStore = tokenStore,
+            onboardingStore = OnboardingDataStore(context),
+            claimsReader = JwtClaimsReader(),
+        )
+    }
+    val getOnboardingStatus = remember { GetOnboardingStatusUseCase(onboardingRepository) }
+    val completeOnboarding = remember { CompleteOnboardingUseCase(onboardingRepository) }
+    val markFormSubmitted = remember {
+        MarkOnboardingFormSubmittedUseCase(onboardingRepository)
+    }
+    val splashViewModel = remember {
+        SplashViewModel(tokenStore, getOnboardingStatus)
+    }
     NavHost(
         navController = navController,
         startDestination = Routes.SPLASH
@@ -34,18 +58,26 @@ fun AppNavGraph(viewModel: LoginViewModel){
 
 
         composable(Routes.SPLASH) {
-            SplashScreen()
+            val state by splashViewModel.state.collectAsState()
+            SplashScreen(
+                state = state,
+                onRetry = splashViewModel::checkSession,
+            )
 
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                splashViewModel.checkSession { isLoggedIn ->
-                    if(isLoggedIn){
-                        navController.navigate(Routes.HOME){
-                            popUpTo(Routes.SPLASH){ inclusive = true }
-                        }
-                    } else {
-                        navController.navigate(Routes.LOGIN){
-                            popUpTo(Routes.SPLASH) { inclusive = true }
-                        }
+            LaunchedEffect(Unit) {
+                splashViewModel.checkSession()
+            }
+            LaunchedEffect(state) {
+                val destination = when (state) {
+                    SplashState.GoToLogin -> Routes.LOGIN
+                    SplashState.GoToOnboarding -> Routes.ONBOARDING
+                    SplashState.GoToHome -> Routes.HOME
+                    SplashState.Loading,
+                    SplashState.Error -> null
+                }
+                if (destination != null) {
+                    navController.navigate(destination) {
+                        popUpTo(Routes.SPLASH) { inclusive = true }
                     }
                 }
             }
@@ -55,12 +87,14 @@ fun AppNavGraph(viewModel: LoginViewModel){
             LoginScreen(
                 viewModel = viewModel,
                 onLoginSuccess = {
-                    navController.navigate(Routes.HOME)
+                    navController.navigate(Routes.SPLASH) {
+                        popUpTo(Routes.LOGIN) { inclusive = true }
+                    }
                 }
             )
         }
 
-        composable(Routes.HOME){
+        composable(Routes.ONBOARDING){
             val repository = remember {FormsRepositoryImpl(
                 ServiceFactory.provideFormsApi()
             )}
@@ -72,12 +106,26 @@ fun AppNavGraph(viewModel: LoginViewModel){
             }
 
             val formViewModel = remember {
-                FormViewModel(getFormUseCase).apply {
-                    setSubmitUseCase(submitUseCase)
-                }
+                FormViewModel(
+                    useCase = getFormUseCase,
+                    submitUseCase = submitUseCase,
+                    markFormSubmittedUseCase = markFormSubmitted,
+                    completeOnboardingUseCase = completeOnboarding,
+                )
             }
 
-            FormScreen(viewModel = formViewModel)
+            FormScreen(
+                viewModel = formViewModel,
+                onCompleted = {
+                    navController.navigate(Routes.HOME) {
+                        popUpTo(Routes.ONBOARDING) { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        composable(Routes.HOME){
+            HomeScreen()
         }
     }
 }

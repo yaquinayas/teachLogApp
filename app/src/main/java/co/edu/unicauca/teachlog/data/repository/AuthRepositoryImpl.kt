@@ -15,9 +15,14 @@ class AuthRepositoryImpl(
             LoginRequestDto(email, password)
         )
 
-        tokenStore.saveToken(response.token)
+        tokenStore.saveTokens(
+            accessToken = response.access_token,
+            refreshToken = response.refresh_token,
+            tokenType = response.token_type,
+            expiresIn = response.expires_in,
+        )
 
-        return response.token
+        return response.access_token
     }
 
 }
