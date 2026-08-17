@@ -235,16 +235,16 @@ Objetivo:
 Construir la base local que permita registrar tiempo sin conexión y sincronizar posteriormente.
 
 Trabajo:
-1. ⬜ Incorporar almacenamiento local persistente para sesiones, distribución
-   temporal y eventos pendientes. Room, entidades, DAOs, esquema versión 1 y el
-   inicio transaccional están creados; faltan las transiciones restantes y su
-   integración funcional.
+1. ✅ Incorporar almacenamiento local persistente para sesiones, distribución
+   temporal y eventos pendientes. El repositorio persiste de forma transaccional
+   inicio, pausa, reanudación, finalización y cancelación. Los eventos de edición
+   se añadirán con el editor temporal en Fase 5.
 2. ✅ Generar y conservar `device_id` estable en `device_state`.
 3. ✅ Mantener `sequence_number` persistente por dispositivo y reservarlo dentro
    de la misma transacción que inserta los eventos.
 4. ✅ Generar localmente `event_id`, `session_id` y `segment_id` una sola vez.
-5. ✅ Persistir `SessionStarted` y `ActivityStarted` antes de devolver éxito al
-   consumidor del repositorio; las transiciones siguientes aplicarán la misma regla.
+5. ✅ Persistir cada transición antes de devolver éxito al consumidor del
+   repositorio; un fallo revierte estado, intervalos, evento y secuencia.
 6. ✅ Separar estado funcional: STARTED, PAUSED, COMPLETED y CANCELLED.
 7. ✅ Separar estado de sincronización: PENDING, SYNCING, SYNCED y ERROR.
 8. Implementar el contrato POST /activity-events/batch.

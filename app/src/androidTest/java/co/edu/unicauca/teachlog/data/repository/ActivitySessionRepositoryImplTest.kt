@@ -51,4 +51,102 @@ class ActivitySessionRepositoryImplTest {
         assertEquals(listOf(1L, 2L), events.map { it.sequenceNumber })
         assertEquals(3L, deviceState?.nextSequenceNumber)
     }
+
+    @Test
+    fun pauseResumeAndCompletePersistClosedIntervalsAndOrderedEvents() = runBlocking {
+        val repository = ActivitySessionRepositoryImpl(database)
+        val activity = ActivityReference(UUID.randomUUID(), "Planeación")
+        val session = repository.startLiveSession(
+            "teacher-1",
+            activity,
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+
+        repository.pauseSession(
+            "teacher-1",
+            session.id,
+            Instant.parse("2026-08-17T14:00:00Z"),
+        )
+        repository.resumeSession(
+            "teacher-1",
+            session.id,
+            activity = null,
+            occurredAt = Instant.parse("2026-08-17T14:15:00Z"),
+        )
+        val completed = repository.completeSession(
+            "teacher-1",
+            session.id,
+            Instant.parse("2026-08-17T15:00:00Z"),
+        )
+
+        val events = database.pendingEventDao().getPendingBatch("teacher-1", 50)
+        assertEquals("COMPLETED", completed.state.name)
+        assertEquals(2, completed.segments.size)
+        assertEquals(1, completed.pauses.size)
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), events.map { it.sequenceNumber })
+        assertEquals(
+            listOf(
+                "SessionStarted",
+                "ActivityStarted",
+                "SessionPaused",
+                "SessionResumed",
+                "SessionCompleted",
+            ),
+            events.map { it.eventType },
+        )
+        assertNotNull(completed.segments.first().endedAt)
+        assertNotNull(completed.segments.last().endedAt)
+        assertNotNull(completed.pauses.single().endedAt)
+        assertNotNull(completed.endedAt)
+    }
+
+    @Test
+    fun invalidPauseDoesNotAppendAnEventOrConsumeSequence() = runBlocking {
+        val repository = ActivitySessionRepositoryImpl(database)
+        val session = repository.startLiveSession(
+            "teacher-1",
+            ActivityReference(UUID.randomUUID(), "Planeación"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+
+        runCatching {
+            repository.pauseSession(
+                "another-teacher",
+                session.id,
+                Instant.parse("2026-08-17T14:00:00Z"),
+            )
+        }
+
+        val events = database.pendingEventDao().getPendingBatch("teacher-1", 50)
+        assertEquals(2, events.size)
+        assertEquals(3L, database.deviceStateDao().get()?.nextSequenceNumber)
+    }
+
+    @Test
+    fun cancelPausedSessionClosesPauseAndPersistsCancellation() = runBlocking {
+        val repository = ActivitySessionRepositoryImpl(database)
+        val session = repository.startLiveSession(
+            "teacher-1",
+            ActivityReference(UUID.randomUUID(), "Planeación"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+        repository.pauseSession(
+            "teacher-1",
+            session.id,
+            Instant.parse("2026-08-17T14:00:00Z"),
+        )
+
+        val cancelled = repository.cancelSession(
+            "teacher-1",
+            session.id,
+            Instant.parse("2026-08-17T14:15:00Z"),
+            reason = "Registro incorrecto",
+        )
+
+        val events = database.pendingEventDao().getPendingBatch("teacher-1", 50)
+        assertEquals("CANCELLED", cancelled.state.name)
+        assertNotNull(cancelled.pauses.single().endedAt)
+        assertEquals("SessionCancelled", events.last().eventType)
+        assertEquals(4L, events.last().sequenceNumber)
+    }
 }
