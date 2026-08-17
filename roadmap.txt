@@ -278,9 +278,8 @@ Elementos por definir:
   activa. Solo se recuperan y sincronizan al autenticar al mismo docente.
 
 Criterio de cierre:
-- ⬜ Se pueden crear eventos sin red y permanecen tras reiniciar la aplicación.
-  La persistencia Room está implementada; falta validar el reinicio de la app con
-  datos pendientes en una base no efímera.
+- ✅ Se pueden crear eventos sin red y permanecen tras reiniciar la aplicación.
+  Validado cerrando y reabriendo una base Room persistente con la outbox pendiente.
 - ✅ La sincronización es idempotente: accepted e ignored se procesan como éxito
   sin regenerar UUID.
 - ✅ Un fallo HTTP o de transporte no elimina eventos ni bloquea el registro local.
@@ -314,7 +313,8 @@ Elementos por definir:
   activa local. Con red también se consulta `GET /activity-sessions/active`; si
   existe, se recupera y no se crea otra. Sin red se permite iniciar tras la
   validación local y se reconcilia al recuperar conectividad.
-- Textos y representación visual definitiva de STARTED, PAUSED y errores offline.
+- ⚠️ Decisión pendiente antes de implementar: textos y representación visual
+  definitiva de STARTED, PAUSED y errores offline.
 
 Criterio de cierre:
 - La sesión continúa correctamente al suspender o recrear la UI.
@@ -339,10 +339,14 @@ Dependencias:
 - GET /activity-definitions y GET /activity-definitions/{id}, ya documentados.
 
 Elementos por definir:
-- Política de caché, actualización y disponibilidad offline del catálogo.
-- Criterio y persistencia local de “actividades recientes”.
-- Comportamiento si una actividad queda inactiva después de haber sido usada.
-- Paginación y disparador de búsqueda para limit/offset.
+- ⚠️ Decisión pendiente antes de implementar: política de caché, actualización y
+  disponibilidad offline del catálogo.
+- ⚠️ Decisión pendiente antes de implementar: criterio y persistencia local de
+  “actividades recientes”.
+- ⚠️ Decisión pendiente antes de implementar: comportamiento si una actividad
+  queda inactiva después de haber sido usada.
+- ⚠️ Decisión pendiente antes de implementar: paginación y disparador de búsqueda
+  para limit/offset.
 
 Criterio de cierre:
 - El selector se reutiliza en todos los puntos previstos.
