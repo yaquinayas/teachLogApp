@@ -1,0 +1,35 @@
+package co.edu.unicauca.teachlog.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import co.edu.unicauca.teachlog.data.local.entity.ActivitySegmentEntity
+import co.edu.unicauca.teachlog.data.local.entity.SessionEntity
+import co.edu.unicauca.teachlog.data.local.entity.SessionPauseEntity
+import co.edu.unicauca.teachlog.data.local.model.SessionWithDetails
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SessionDao {
+    @Upsert
+    suspend fun upsertSession(session: SessionEntity)
+
+    @Upsert
+    suspend fun upsertSegment(segment: ActivitySegmentEntity)
+
+    @Upsert
+    suspend fun upsertPause(pause: SessionPauseEntity)
+
+    @Transaction
+    @Query("SELECT * FROM sessions WHERE id = :sessionId")
+    suspend fun getSession(sessionId: String): SessionWithDetails?
+
+    @Transaction
+    @Query(
+        "SELECT * FROM sessions " +
+            "WHERE teacherId = :teacherId AND state IN ('STARTED', 'PAUSED') " +
+            "ORDER BY startedAtEpochMillis DESC LIMIT 1"
+    )
+    fun observeActiveSession(teacherId: String): Flow<SessionWithDetails?>
+}

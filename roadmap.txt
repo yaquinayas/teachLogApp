@@ -190,8 +190,8 @@ Trabajo:
 5. ✅ Persistir primero la respuesta del formulario y después completar
    onboarding. Si el PATCH falla, se conserva un pendiente por `teacher_id` y se
    reintenta sin reenviar la respuesta del formulario.
-6. ⬜ Crear la navegación principal con Inicio, Historial y Perfil.
-7. ⬜ Mantener Historial y Perfil como estados mínimos hasta sus fases funcionales.
+6. ✅ Crear la navegación principal con Inicio, Historial y Perfil.
+7. ✅ Mantener Historial y Perfil como estados mínimos hasta sus fases funcionales.
 
 Dependencias:
 - GET y PATCH /users/me/onboarding, ya documentados.
@@ -220,14 +220,14 @@ Elementos por definir:
   refresh falla, se eliminan las credenciales y se vuelve a Login.
 
 Criterio de cierre:
-- ⬜ Usuario sin token llega a Login. Pendiente de validación manual.
+- ✅ Usuario sin token llega a Login. Validado en `emulator-5554`.
 - ⬜ Usuario autenticado con encuesta pendiente llega a la encuesta. Pendiente
   de validación contra servicios locales.
 - ⬜ Usuario con encuesta completada llega a Home. Pendiente de validación contra
   servicios locales.
 - ⬜ El estado sobrevive a reinstalación o cambio de dispositivo porque procede
   del backend. Pendiente de prueba manual.
-- ⬜ La navegación inferior conserva únicamente los tres destinos acordados.
+- ✅ La navegación inferior conserva únicamente Inicio, Historial y Perfil.
 
 FASE 2 — Persistencia local offline-first y generación de eventos
 
@@ -235,13 +235,18 @@ Objetivo:
 Construir la base local que permita registrar tiempo sin conexión y sincronizar posteriormente.
 
 Trabajo:
-1. Incorporar almacenamiento local persistente para sesiones, distribución temporal y eventos pendientes.
-2. Generar y conservar device_id estable.
-3. Mantener sequence_number persistente por dispositivo.
-4. Generar localmente event_id, session_id y segment_id una sola vez.
-5. Persistir cada evento antes de reflejar éxito funcional en la UI.
-6. Separar estado funcional: STARTED, PAUSED, COMPLETED y CANCELLED.
-7. Separar estado de sincronización: PENDING, SYNCING, SYNCED y ERROR.
+1. ⬜ Incorporar almacenamiento local persistente para sesiones, distribución
+   temporal y eventos pendientes. Room, entidades, DAOs, esquema versión 1 y el
+   inicio transaccional están creados; faltan las transiciones restantes y su
+   integración funcional.
+2. ✅ Generar y conservar `device_id` estable en `device_state`.
+3. ✅ Mantener `sequence_number` persistente por dispositivo y reservarlo dentro
+   de la misma transacción que inserta los eventos.
+4. ✅ Generar localmente `event_id`, `session_id` y `segment_id` una sola vez.
+5. ✅ Persistir `SessionStarted` y `ActivityStarted` antes de devolver éxito al
+   consumidor del repositorio; las transiciones siguientes aplicarán la misma regla.
+6. ✅ Separar estado funcional: STARTED, PAUSED, COMPLETED y CANCELLED.
+7. ✅ Separar estado de sincronización: PENDING, SYNCING, SYNCED y ERROR.
 8. Implementar el contrato POST /activity-events/batch.
 9. Marcar como sincronizados únicamente eventos incluidos en accepted o ignored.
 10. Conservar y reintentar con los mismos UUID los eventos rechazados, ausentes o afectados por errores recuperables.
