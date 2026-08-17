@@ -18,6 +18,21 @@ interface PendingEventDao {
     )
     suspend fun getPendingBatch(teacherId: String, limit: Int): List<PendingEventEntity>
 
+    @Query("SELECT * FROM pending_events WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<PendingEventEntity>
+
+    @Query(
+        "UPDATE pending_events SET syncState = 'SYNCED', lastError = NULL " +
+            "WHERE id IN (:ids)"
+    )
+    suspend fun markSynced(ids: List<String>)
+
+    @Query(
+        "UPDATE pending_events SET syncState = 'ERROR', lastError = :reason " +
+            "WHERE id = :id"
+    )
+    suspend fun markError(id: String, reason: String)
+
     @Update
     suspend fun update(events: List<PendingEventEntity>)
 }

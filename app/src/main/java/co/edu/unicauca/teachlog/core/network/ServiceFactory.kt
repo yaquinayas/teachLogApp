@@ -3,6 +3,7 @@ package co.edu.unicauca.teachlog.core.network
 import co.edu.unicauca.teachlog.data.remote.api.AuthApi
 import co.edu.unicauca.teachlog.data.remote.api.FormsApi
 import co.edu.unicauca.teachlog.data.remote.api.OnboardingApi
+import co.edu.unicauca.teachlog.data.remote.api.TrackingEventsApi
 
 //Regitro de APIs
 object ServiceFactory {
@@ -17,5 +18,9 @@ object ServiceFactory {
 
     fun provideOnboardingApi(): OnboardingApi {
         return ApiClient.trackingRetrofit.create(OnboardingApi::class.java)
+    }
+
+    fun provideTrackingEventsApi(): TrackingEventsApi {
+        return ApiClient.trackingRetrofit.create(TrackingEventsApi::class.java)
     }
 }

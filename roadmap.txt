@@ -247,10 +247,13 @@ Trabajo:
    repositorio; un fallo revierte estado, intervalos, evento y secuencia.
 6. ✅ Separar estado funcional: STARTED, PAUSED, COMPLETED y CANCELLED.
 7. ✅ Separar estado de sincronización: PENDING, SYNCING, SYNCED y ERROR.
-8. Implementar el contrato POST /activity-events/batch.
-9. Marcar como sincronizados únicamente eventos incluidos en accepted o ignored.
-10. Conservar y reintentar con los mismos UUID los eventos rechazados, ausentes o afectados por errores recuperables.
-11. Enviar eventos ordenables mediante occurred_at y sequence_number, sin depender del orden del arreglo.
+8. ✅ Implementar el contrato POST /activity-events/batch con lotes máximos de 50.
+9. ✅ Marcar como sincronizados únicamente eventos incluidos en accepted o ignored.
+10. ✅ Conservar con los mismos UUID los eventos ausentes o afectados por errores
+   recuperables. Los eventos incluidos en rejected pasan a ERROR según la decisión
+   contractual de esta fase.
+11. ✅ Enviar eventos ordenables mediante occurred_at y sequence_number, sin
+   depender del orden del arreglo.
 
 Dependencias:
 - JWT vigente con permiso teacher; teacher_id se deriva de sub y no se envía.
@@ -275,10 +278,14 @@ Elementos por definir:
   activa. Solo se recuperan y sincronizan al autenticar al mismo docente.
 
 Criterio de cierre:
-- Se pueden crear eventos sin red y permanecen tras reiniciar la aplicación.
-- La sincronización es idempotente.
-- Un fallo HTTP no elimina eventos ni bloquea el registro local.
-- No se muestran mensajes HTTP técnicos al usuario.
+- ⬜ Se pueden crear eventos sin red y permanecen tras reiniciar la aplicación.
+  La persistencia Room está implementada; falta validar el reinicio de la app con
+  datos pendientes en una base no efímera.
+- ✅ La sincronización es idempotente: accepted e ignored se procesan como éxito
+  sin regenerar UUID.
+- ✅ Un fallo HTTP o de transporte no elimina eventos ni bloquea el registro local.
+- ⬜ No se muestran mensajes HTTP técnicos al usuario. Se validará al integrar el
+  estado de sincronización en la UI.
 
 FASE 3 — Home y sesión en vivo básica
 
