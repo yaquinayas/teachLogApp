@@ -8,6 +8,7 @@ import co.edu.unicauca.teachlog.data.local.entity.SessionEntity
 import co.edu.unicauca.teachlog.data.remote.api.TrackingEventsApi
 import co.edu.unicauca.teachlog.data.remote.api.ActivitySessionsApi
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
 import co.edu.unicauca.teachlog.data.remote.dto.EventBatchRequestDto
 import co.edu.unicauca.teachlog.data.remote.dto.EventBatchResponseDto
 import co.edu.unicauca.teachlog.data.remote.dto.RejectedEventDto
@@ -250,16 +251,29 @@ class RetrospectiveDraftRepositoryImplTest {
         var startedTo: String? = null
 
         override suspend fun getSessions(
-            startedFrom: String,
-            startedTo: String,
+            startedFrom: String?,
+            startedTo: String?,
             limit: Int,
             offset: Int,
-        ): List<ActivitySessionDetailDto> {
+        ): List<ActivitySessionSummaryDto> {
             failure?.let { throw it }
             this.startedFrom = startedFrom
             this.startedTo = startedTo
-            return sessions.drop(offset).take(limit)
+            return sessions.drop(offset).take(limit).map { session ->
+                ActivitySessionSummaryDto(
+                    id = session.id,
+                    state = session.state,
+                    capture_mode = session.capture_mode,
+                    started_at = session.started_at,
+                    ended_at = session.ended_at,
+                    total_duration_seconds = 0,
+                    segment_count = session.segments.size,
+                )
+            }
         }
+
+        override suspend fun getSession(sessionId: String): ActivitySessionDetailDto =
+            sessions.single { it.id == sessionId }
 
         override suspend fun getActiveSession(): ActivitySessionDetailDto? = null
     }

@@ -112,6 +112,7 @@ class SessionEditDraftRepositoryImplTest {
 
         assertEquals(1, result.syncedCount)
         assertEquals(newActivity.id.toString(), stored?.segments?.single()?.activityDefinitionId)
+        assertEquals(1L, stored?.session?.version)
         assertNull(repository.getDraft(TEACHER_ID, session.id))
     }
 

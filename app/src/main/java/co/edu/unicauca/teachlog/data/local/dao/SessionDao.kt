@@ -33,6 +33,20 @@ interface SessionDao {
 
     @Transaction
     @Query(
+        "SELECT * FROM sessions WHERE teacherId = :teacherId " +
+            "ORDER BY startedAtEpochMillis DESC LIMIT :limit OFFSET :offset"
+    )
+    suspend fun getHistoryPage(
+        teacherId: String,
+        limit: Int,
+        offset: Int,
+    ): List<SessionWithDetails>
+
+    @Query("SELECT COUNT(*) FROM sessions WHERE teacherId = :teacherId")
+    suspend fun countByTeacher(teacherId: String): Int
+
+    @Transaction
+    @Query(
         "SELECT * FROM sessions " +
             "WHERE teacherId = :teacherId AND state IN ('STARTED', 'PAUSED') " +
             "ORDER BY startedAtEpochMillis DESC LIMIT 1"

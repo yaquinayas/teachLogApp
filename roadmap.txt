@@ -421,9 +421,9 @@ Objetivo:
 Permitir registrar retrospectivamente un intervalo de trabajo.
 
 Trabajo:
-1. ⬜ Implementar fecha, hora inicial, hora final, duración calculada y actividad
-   opcional. El formulario y la resolución de horas únicas/inexistentes están
-   implementados; falta la selección explícita de offset para horas ambiguas.
+1. ✅ Implementar fecha, hora inicial, hora final, duración calculada y actividad
+   opcional. El formulario resuelve horas únicas, rechaza horas inexistentes y,
+   por ahora, usa el primer offset válido cuando la hora es ambigua.
 2. ✅ Diferenciar capture_mode retrospectivo de captura en vivo en el modelo,
    persistencia y evento SessionStarted.
 3. ✅ Permitir guardar directamente o abrir el editor temporal. Guardar prepara
@@ -439,7 +439,7 @@ Trabajo:
    definitiva al sincronizar.
 6. ✅ Informar el periodo en conflicto y mantener el formulario abierto para
    revisar los horarios o cancelar sin modificar sesiones existentes.
-7. No modificar automáticamente sesiones existentes.
+7. ✅ No modificar automáticamente sesiones existentes.
 
 Dependencias:
 - GET /activity-sessions con started_from/started_to para apoyar la consulta de
@@ -458,14 +458,14 @@ Elementos por definir:
   error `409 SESSION_TIME_OVERLAP` identifica la sesión y el rango conflictivo.
   El borrador se conserva.
 - ✅ Decisión tomada: el borrador persiste su ZoneId y admite fechas diferentes.
-  Horas inexistentes se rechazan; para horas ambiguas el usuario selecciona uno
-  de los offsets. Un cambio posterior de zona del dispositivo no reinterpreta
-  los instantes guardados.
+  Horas inexistentes se rechazan. En el MVP una hora ambigua usa el primer offset
+  válido; la selección explícita se traslada a trabajo futuro. Un cambio posterior
+  de zona del dispositivo no reinterpreta los instantes guardados.
 
 Criterio de cierre:
-- Se registra un periodo pasado válido.
-- Los conflictos se muestran antes de guardar.
-- El registro retrospectivo queda distinguible de una edición.
+- ✅ Se registra un periodo pasado válido.
+- ✅ Los conflictos se muestran antes de guardar.
+- ✅ El registro retrospectivo queda distinguible de una edición.
 
 FASE 7 — Historial, detalle y corrección
 
@@ -473,22 +473,31 @@ Objetivo:
 Consultar sesiones guardadas y corregirlas posteriormente.
 
 Trabajo:
-1. Implementar listado agrupado temporalmente.
-2. Mostrar fecha, rango horario, duración, actividades principales y tiempo sin clasificar.
-3. Permitir completar una sesión pendiente.
-4. Implementar detalle con distribución temporal.
-5. Reutilizar el editor temporal para modificar rango y distribución.
-6. Aplicar las mismas validaciones de invariantes y solapamientos.
+1. ⬜ Implementar listado agrupado temporalmente. Repositorio, combinación por
+   `session_id` y paginación ya implementados; falta la presentación agrupada.
+2. ⬜ Mostrar fecha, rango horario, duración, actividades principales y tiempo sin clasificar.
+3. ⬜ Permitir completar una sesión pendiente.
+4. ⬜ Implementar detalle con distribución temporal.
+5. ⬜ Reutilizar el editor temporal para modificar rango y distribución.
+6. ⬜ Aplicar las mismas validaciones de invariantes y solapamientos.
 
 Dependencias:
 - GET /activity-sessions y GET /activity-sessions/{session_id}, ya documentados.
 
 Elementos por definir:
-- Estrategia para combinar sin duplicar sesiones remotas y cambios locales
-  pendientes.
-- Paginación, agrupación temporal y criterio de fin de listado.
-- Regla para calcular tiempo sin clasificar a partir del rango y los segmentos.
-- Control de concurrencia usando version, si el backend lo exige al corregir.
+- ✅ Decisión tomada: combinar por `session_id`. Room conserva la sesión cuando
+  tiene eventos `PENDING` o `ERROR`; en los demás casos la respuesta remota
+  actualiza la copia local.
+- ✅ Decisión tomada: paginación remota de 20 elementos mediante `offset`,
+  agrupación por fecha local en la zona actual del dispositivo y fin del listado
+  cuando la página remota contiene menos de 20 elementos.
+- ✅ Decisión tomada: el tiempo sin clasificar es el intervalo activo menos las
+  pausas y menos la unión de segmentos cerrados. Se deriva mediante
+  `ActivitySession.classification()` y no se persiste.
+- ✅ Decisión tomada: antes de editar se refresca el detalle y se conserva
+  `version`. Si el batch atómico de edición es aceptado completamente, Room
+  incrementa la versión local en uno; un rechazo o respuesta parcial no la
+  modifica. Backend no devuelve la nueva versión en la respuesta del batch.
 
 Criterio de cierre:
 - El historial refleja sesiones sincronizadas y pendientes según la estrategia acordada.
@@ -611,6 +620,9 @@ Tarea futura fuera del MVP:
   onboarding vigente y su última versión. Cuando exista, eliminar el `form_id`
   estático de la configuración del cliente y resolver ambos identificadores
   mediante ese contrato.
+- ⬜ Añadir selección explícita de offset cuando una fecha y hora local sea
+  ambigua por una transición de zona horaria. El MVP utiliza el primer offset
+  válido devuelto por las reglas del `ZoneId` persistido.
 
 Elementos por definir:
 - Matriz de dispositivos, versiones Android y condiciones de red soportadas.

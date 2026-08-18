@@ -112,6 +112,7 @@ class EventSyncRepositoryImpl(
                     session.session.copy(
                         startedAtEpochMillis = editDraft.draft.startedAtEpochMillis,
                         endedAtEpochMillis = editDraft.draft.endedAtEpochMillis,
+                        version = (session.session.version ?: 0L) + 1L,
                     )
                 )
                 database.sessionDao().deleteSegments(editDraft.draft.sessionId)

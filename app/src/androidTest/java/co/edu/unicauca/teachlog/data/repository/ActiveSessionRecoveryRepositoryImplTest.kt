@@ -7,6 +7,7 @@ import co.edu.unicauca.teachlog.data.local.TeachLogDatabase
 import co.edu.unicauca.teachlog.data.remote.api.ActivitySessionsApi
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySegmentDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
 import co.edu.unicauca.teachlog.data.remote.dto.StoredActivityEventDto
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
@@ -70,11 +71,14 @@ class ActiveSessionRecoveryRepositoryImplTest {
         var failure: Throwable? = null
 
         override suspend fun getSessions(
-            startedFrom: String,
-            startedTo: String,
+            startedFrom: String?,
+            startedTo: String?,
             limit: Int,
             offset: Int,
-        ): List<ActivitySessionDetailDto> = emptyList()
+        ): List<ActivitySessionSummaryDto> = emptyList()
+
+        override suspend fun getSession(sessionId: String): ActivitySessionDetailDto =
+            error("Not used")
 
         override suspend fun getActiveSession(): ActivitySessionDetailDto? {
             failure?.let { throw it }

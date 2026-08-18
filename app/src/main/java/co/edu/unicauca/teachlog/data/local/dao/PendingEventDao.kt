@@ -40,6 +40,12 @@ interface PendingEventDao {
     @Query("SELECT syncState FROM pending_events WHERE sessionId = :sessionId")
     fun observeSyncStates(sessionId: String): Flow<List<String>>
 
+    @Query(
+        "SELECT COUNT(*) > 0 FROM pending_events WHERE sessionId = :sessionId " +
+            "AND syncState IN ('PENDING', 'ERROR')"
+    )
+    suspend fun hasProtectedChanges(sessionId: String): Boolean
+
     @Query("SELECT * FROM pending_events WHERE id IN (:ids)")
     suspend fun getByIds(ids: List<String>): List<PendingEventEntity>
 

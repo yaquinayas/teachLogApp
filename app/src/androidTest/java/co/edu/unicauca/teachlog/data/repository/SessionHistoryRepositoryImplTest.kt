@@ -1,0 +1,120 @@
+package co.edu.unicauca.teachlog.data.repository
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import co.edu.unicauca.teachlog.data.local.TeachLogDatabase
+import co.edu.unicauca.teachlog.data.remote.api.ActivitySessionsApi
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySegmentDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
+import co.edu.unicauca.teachlog.domain.model.ActivityReference
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SessionHistoryRepositoryImplTest {
+    private lateinit var database: TeachLogDatabase
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            TeachLogDatabase::class.java,
+        ).build()
+    }
+
+    @After
+    fun tearDown() = database.close()
+
+    @Test
+    fun remoteSessionIsImportedOnceWithItsDetail() = runBlocking {
+        val remote = detail(UUID.randomUUID().toString(), version = 4)
+        val api = FakeApi(listOf(remote))
+        val repository = SessionHistoryRepositoryImpl(database, api)
+
+        val page = repository.loadPage(TEACHER_ID, 0)
+
+        assertEquals(1, page.sessions.size)
+        assertEquals(remote.id, page.sessions.single().id.toString())
+        assertEquals(4L, page.sessions.single().version)
+        assertEquals(1, api.detailRequests)
+        assertEquals(1, database.sessionDao().countByTeacher(TEACHER_ID))
+    }
+
+    @Test
+    fun pendingLocalSessionIsNotOverwrittenByRemoteDetail() = runBlocking {
+        val local = ActivitySessionRepositoryImpl(database).startLiveSession(
+            TEACHER_ID,
+            ActivityReference(UUID.randomUUID(), "Local"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+        val remote = detail(local.id.toString(), version = 8)
+        val api = FakeApi(listOf(remote))
+
+        val page = SessionHistoryRepositoryImpl(database, api).loadPage(TEACHER_ID, 0)
+
+        assertEquals("Local", page.sessions.single().segments.single().activity.name)
+        assertEquals(null, page.sessions.single().version)
+        assertEquals(0, api.detailRequests)
+    }
+
+    private class FakeApi(
+        private val details: List<ActivitySessionDetailDto>,
+    ) : ActivitySessionsApi {
+        var detailRequests = 0
+
+        override suspend fun getSessions(
+            startedFrom: String?,
+            startedTo: String?,
+            limit: Int,
+            offset: Int,
+        ): List<ActivitySessionSummaryDto> = details.drop(offset).take(limit).map { detail ->
+            ActivitySessionSummaryDto(
+                id = detail.id,
+                state = detail.state,
+                capture_mode = detail.capture_mode,
+                started_at = detail.started_at,
+                ended_at = detail.ended_at,
+                total_duration_seconds = 3600,
+                segment_count = detail.segments.size,
+            )
+        }
+
+        override suspend fun getSession(sessionId: String): ActivitySessionDetailDto {
+            detailRequests += 1
+            return details.single { it.id == sessionId }
+        }
+
+        override suspend fun getActiveSession(): ActivitySessionDetailDto? = null
+    }
+
+    private companion object {
+        const val TEACHER_ID = "11111111-1111-4111-8111-111111111111"
+
+        fun detail(id: String, version: Long) = ActivitySessionDetailDto(
+            id = id,
+            teacher_id = TEACHER_ID,
+            state = "Completed",
+            capture_mode = "LIVE",
+            started_at = "2026-08-17T13:00:00Z",
+            ended_at = "2026-08-17T14:00:00Z",
+            version = version,
+            segments = listOf(
+                ActivitySegmentDto(
+                    id = UUID.randomUUID().toString(),
+                    activity_definition_id = UUID.randomUUID().toString(),
+                    activity_name = "Remota",
+                    started_at = "2026-08-17T13:00:00Z",
+                    ended_at = "2026-08-17T14:00:00Z",
+                )
+            ),
+        )
+    }
+}
