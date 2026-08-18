@@ -28,6 +28,8 @@ class SessionEditorScreenTest {
                     isSaving = false,
                     onSelectActivity = {},
                     onSplit = {},
+                    onUpdatePeriod = { _, _, _ -> },
+                    onUpdateSessionRange = { _, _ -> },
                     onSave = {},
                     onClose = {},
                 )
@@ -52,6 +54,8 @@ class SessionEditorScreenTest {
                     isSaving = false,
                     onSelectActivity = {},
                     onSplit = {},
+                    onUpdatePeriod = { _, _, _ -> },
+                    onUpdateSessionRange = { _, _ -> },
                     onSave = {},
                     onClose = {},
                 )
@@ -60,6 +64,8 @@ class SessionEditorScreenTest {
 
         composeRule.onNodeWithText("Cambiar actividad").assertExists()
         composeRule.onNodeWithText("Dividir en dos").assertExists()
+        composeRule.onNodeWithText("Cambiar inicio de sesión").assertExists()
+        composeRule.onNodeWithText("Cambiar fin de sesión").assertExists()
         composeRule.onNodeWithText("Guardar cambios").assertIsEnabled()
     }
 

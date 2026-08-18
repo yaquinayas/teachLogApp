@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import co.edu.unicauca.teachlog.domain.model.SessionState
+import co.edu.unicauca.teachlog.domain.model.classification
 import co.edu.unicauca.teachlog.presentation.activityselector.ActivitySelectorSheet
 import co.edu.unicauca.teachlog.presentation.sessioneditor.SessionEditorScreen
 import java.time.Instant
@@ -40,6 +41,8 @@ fun HomeScreen(
             isSaving = state.isSavingEditor,
             onSelectActivity = viewModel::selectPeriodActivity,
             onSplit = viewModel::splitPeriod,
+            onUpdatePeriod = viewModel::updatePeriodTime,
+            onUpdateSessionRange = viewModel::updateSessionTime,
             onSave = viewModel::submitEditor,
             onClose = viewModel::closeEditor,
         )
@@ -67,11 +70,19 @@ fun HomeScreen(
             state.isInitializing -> CircularProgressIndicator()
             state.completedSession != null -> {
                 val session = requireNotNull(state.completedSession)
+                val classification = session.classification()
                 Text("Resumen de la sesión", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(16.dp))
                 Text("Inicio: ${formatTime(session.startedAt)}")
                 Text("Fin: ${session.endedAt?.let(::formatTime).orEmpty()}")
                 Text("Duración: ${formatDuration(activeDurationSeconds(session, session.endedAt ?: session.startedAt))}")
+                Text("Tiempo activo: ${formatDuration(classification.activeDuration.seconds)}")
+                Text(
+                    "Tiempo sin clasificar: " +
+                        formatDuration(
+                            classification.unclassifiedIntervals.sumOf { it.duration.seconds }
+                        )
+                )
                 Spacer(Modifier.height(12.dp))
                 session.segments.forEach { segment ->
                     Text("${segment.activity.name ?: "Actividad"}: ${formatDuration(activeDurationSeconds(session.copy(segments = listOf(segment)), session.endedAt ?: segment.startedAt))}")

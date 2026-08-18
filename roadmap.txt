@@ -373,15 +373,14 @@ Objetivo:
 Implementar el componente central para revisar, distribuir y corregir el tiempo.
 
 Trabajo:
-1. Mostrar inicio, fin, duración, distribución y tiempo sin clasificar al finalizar.
+1. ✅ Mostrar inicio, fin, duración, distribución, tiempo activo y tiempo sin
+   clasificar al finalizar.
 2. ✅ Una sesión finalizada puede conservarse localmente con clasificación
    pendiente y mantener su borrador, pero el editor no permite confirmar ni
    enviar una edición hasta que todo periodo activo esté clasificado. Las pausas
    quedan excluidas.
-3. ✅ Decisión tomada, pendiente de completar implementación: modelo de borrador
-   reutilizable con división, asignación, reasignación y modificación de horarios.
-   Operaciones, validaciones, Room y UI inicial para dividir/reasignar están
-   implementados; falta edición visual de límites horarios.
+3. ✅ Crear un editor reutilizable con borrador Room, división, asignación,
+   reasignación y modificación visual de límites horarios.
 4. ✅ Validar que inicio sea anterior a fin para sesión, periodos y pausas.
 5. ✅ Validar que los periodos y pausas pertenezcan al rango de la sesión.
 6. ✅ Validar que los periodos no se solapen entre sí ni invadan pausas.

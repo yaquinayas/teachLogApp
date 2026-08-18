@@ -209,6 +209,20 @@ class HomeViewModel(
         updateDraft(updated)
     }
 
+    fun updatePeriodTime(
+        periodId: java.util.UUID,
+        startedAt: java.time.Instant,
+        endedAt: java.time.Instant,
+    ) {
+        val draft = _state.value.editDraft ?: return
+        updateDraft(draft.updatePeriod(periodId, startedAt, endedAt))
+    }
+
+    fun updateSessionTime(startedAt: java.time.Instant, endedAt: java.time.Instant) {
+        val draft = _state.value.editDraft ?: return
+        updateDraft(draft.updateSessionRange(startedAt, endedAt))
+    }
+
     fun submitEditor() {
         val teacher = teacherId ?: return
         val draft = _state.value.editDraft ?: return
