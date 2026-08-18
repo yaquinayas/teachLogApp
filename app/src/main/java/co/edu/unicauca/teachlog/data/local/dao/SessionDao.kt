@@ -46,4 +46,17 @@ interface SessionDao {
             "ORDER BY startedAtEpochMillis DESC LIMIT 1"
     )
     suspend fun getActiveSession(teacherId: String): SessionWithDetails?
+
+    @Query(
+        "SELECT * FROM sessions WHERE teacherId = :teacherId AND id != :excludedSessionId " +
+            "AND state != 'CANCELLED' AND startedAtEpochMillis < :endedAtEpochMillis " +
+            "AND (endedAtEpochMillis IS NULL OR endedAtEpochMillis > :startedAtEpochMillis) " +
+            "ORDER BY startedAtEpochMillis LIMIT 1"
+    )
+    suspend fun findOverlap(
+        teacherId: String,
+        excludedSessionId: String,
+        startedAtEpochMillis: Long,
+        endedAtEpochMillis: Long,
+    ): co.edu.unicauca.teachlog.data.local.entity.SessionEntity?
 }

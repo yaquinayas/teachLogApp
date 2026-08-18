@@ -35,6 +35,7 @@ class EventSyncRepositoryImpl(
                 )
                 first.batchId?.let { batchId ->
                     database.sessionEditDraftDao().markBatchError(batchId, "Forbidden")
+                    database.retrospectiveDraftDao().markBatchError(batchId, "Forbidden")
                 }
             }
             return EventSyncResult(
@@ -50,10 +51,10 @@ class EventSyncRepositoryImpl(
             .filter { it.event_id in sentIds && it.event_id !in syncedIds }
             .associate { it.event_id to it.reason }
 
-        val editBatchId = first.batchId
-        if (editBatchId != null) {
-            return handleAtomicEditBatch(
-                batchId = editBatchId,
+        val atomicBatchId = first.batchId
+        if (atomicBatchId != null) {
+            return handleAtomicBatch(
+                batchId = atomicBatchId,
                 sentIds = sentIds,
                 syncedIds = syncedIds,
                 rejected = rejected,
@@ -77,7 +78,7 @@ class EventSyncRepositoryImpl(
         )
     }
 
-    private suspend fun handleAtomicEditBatch(
+    private suspend fun handleAtomicBatch(
         batchId: String,
         sentIds: Set<String>,
         syncedIds: Set<String>,
@@ -88,6 +89,7 @@ class EventSyncRepositoryImpl(
             database.withTransaction {
                 database.pendingEventDao().markError(sentIds.toList(), reason)
                 database.sessionEditDraftDao().markBatchError(batchId, reason)
+                database.retrospectiveDraftDao().markBatchError(batchId, reason)
             }
             return EventSyncResult(sentIds.size, 0, sentIds.size, 0)
         }
@@ -97,32 +99,40 @@ class EventSyncRepositoryImpl(
 
         database.withTransaction {
             database.pendingEventDao().markSynced(sentIds.toList())
-            val draft = requireNotNull(database.sessionEditDraftDao().getDraftByBatchId(batchId)) {
-                "Prepared edit draft not found"
+            val editDraft = database.sessionEditDraftDao().getDraftByBatchId(batchId)
+            val retrospectiveDraft = database.retrospectiveDraftDao().getDraftByBatchId(batchId)
+            require((editDraft == null) != (retrospectiveDraft == null)) {
+                "Prepared atomic draft not found or batch is ambiguous"
             }
-            val session = requireNotNull(database.sessionDao().getSession(draft.draft.sessionId)) {
-                "Edited session not found"
-            }
-            database.sessionDao().upsertSession(
-                session.session.copy(
-                    startedAtEpochMillis = draft.draft.startedAtEpochMillis,
-                    endedAtEpochMillis = draft.draft.endedAtEpochMillis,
-                )
-            )
-            database.sessionDao().deleteSegments(draft.draft.sessionId)
-            draft.periods.forEach { period ->
-                database.sessionDao().upsertSegment(
-                    ActivitySegmentEntity(
-                        id = period.id,
-                        sessionId = period.sessionId,
-                        activityDefinitionId = requireNotNull(period.activityDefinitionId),
-                        activityName = period.activityName,
-                        startedAtEpochMillis = period.startedAtEpochMillis,
-                        endedAtEpochMillis = period.endedAtEpochMillis,
+            if (editDraft != null) {
+                val session = requireNotNull(database.sessionDao().getSession(editDraft.draft.sessionId)) {
+                    "Edited session not found"
+                }
+                database.sessionDao().upsertSession(
+                    session.session.copy(
+                        startedAtEpochMillis = editDraft.draft.startedAtEpochMillis,
+                        endedAtEpochMillis = editDraft.draft.endedAtEpochMillis,
                     )
                 )
+                database.sessionDao().deleteSegments(editDraft.draft.sessionId)
+                editDraft.periods.forEach { period ->
+                    database.sessionDao().upsertSegment(
+                        ActivitySegmentEntity(
+                            id = period.id,
+                            sessionId = period.sessionId,
+                            activityDefinitionId = requireNotNull(period.activityDefinitionId),
+                            activityName = period.activityName,
+                            startedAtEpochMillis = period.startedAtEpochMillis,
+                            endedAtEpochMillis = period.endedAtEpochMillis,
+                        )
+                    )
+                }
+                database.sessionEditDraftDao().deleteDraft(editDraft.draft.sessionId)
+            } else {
+                database.retrospectiveDraftDao().deleteDraft(
+                    requireNotNull(retrospectiveDraft).draft.id
+                )
             }
-            database.sessionEditDraftDao().deleteDraft(draft.draft.sessionId)
         }
         return EventSyncResult(sentIds.size, sentIds.size, 0, 0)
     }

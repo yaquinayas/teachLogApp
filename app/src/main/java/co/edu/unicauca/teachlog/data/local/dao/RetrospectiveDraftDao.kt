@@ -23,6 +23,16 @@ interface RetrospectiveDraftDao {
     @Query("SELECT * FROM retrospective_drafts WHERE id = :draftId")
     suspend fun getDraft(draftId: String): RetrospectiveDraftWithPeriods?
 
+    @Transaction
+    @Query("SELECT * FROM retrospective_drafts WHERE batchId = :batchId LIMIT 1")
+    suspend fun getDraftByBatchId(batchId: String): RetrospectiveDraftWithPeriods?
+
+    @Query(
+        "UPDATE retrospective_drafts SET status = 'ERROR', lastError = :reason " +
+            "WHERE batchId = :batchId"
+    )
+    suspend fun markBatchError(batchId: String, reason: String)
+
     @Query("DELETE FROM retrospective_drafts WHERE id = :draftId")
     suspend fun deleteDraft(draftId: String)
 }

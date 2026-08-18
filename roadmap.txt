@@ -422,14 +422,16 @@ Permitir registrar retrospectivamente un intervalo de trabajo.
 
 Trabajo:
 1. Implementar fecha, hora inicial, hora final, duración calculada y actividad opcional.
-2. ✅ Diferenciar capture_mode retrospectivo de captura en vivo en el modelo y
-   contrato del borrador; la generación del evento queda para el siguiente incremento.
+2. ✅ Diferenciar capture_mode retrospectivo de captura en vivo en el modelo,
+   persistencia y evento SessionStarted.
 3. Permitir guardar directamente o abrir el editor temporal.
-4. ✅ Decisión tomada, pendiente de implementar: permitir conservar localmente
-   un borrador parcial o totalmente sin clasificar, pero no crear ni sincronizar
-   la sesión retrospectiva hasta clasificar todo el tiempo activo. El modelo,
-   validación y persistencia Room ya están implementados.
-5. Consultar periodos existentes y detectar solapamientos.
+4. ✅ Permitir conservar localmente un borrador parcial o totalmente sin
+   clasificar y bloquear la creación/sincronización hasta clasificar todo el
+   tiempo activo. La preparación crea en una transacción Room la sesión local y
+   el batch atómico; el rechazo conserva el borrador y marca todo el lote Error.
+5. ⬜ Consultar periodos existentes y detectar solapamientos. La validación contra
+   sesiones locales ya está implementada; falta consultar el rango remoto y
+   procesar el conflicto definitivo del backend.
 6. Informar el periodo en conflicto y permitir revisar horarios o cancelar.
 7. No modificar automáticamente sesiones existentes.
 

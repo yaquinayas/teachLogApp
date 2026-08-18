@@ -4,15 +4,28 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import co.edu.unicauca.teachlog.data.local.TeachLogDatabase
+import co.edu.unicauca.teachlog.data.local.entity.SessionEntity
+import co.edu.unicauca.teachlog.data.remote.api.TrackingEventsApi
+import co.edu.unicauca.teachlog.data.remote.dto.EventBatchRequestDto
+import co.edu.unicauca.teachlog.data.remote.dto.EventBatchResponseDto
+import co.edu.unicauca.teachlog.data.remote.dto.RejectedEventDto
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
+import co.edu.unicauca.teachlog.domain.model.CaptureMode
 import co.edu.unicauca.teachlog.domain.model.DraftActivityPeriod
 import co.edu.unicauca.teachlog.domain.model.RetrospectiveDraft
+import co.edu.unicauca.teachlog.domain.model.SessionState
+import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,6 +33,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RetrospectiveDraftRepositoryImplTest {
     private lateinit var database: TeachLogDatabase
+    private val clock = Clock.fixed(Instant.parse("2026-08-17T16:00:00Z"), ZoneOffset.UTC)
 
     @Before
     fun setUp() {
@@ -45,6 +59,110 @@ class RetrospectiveDraftRepositoryImplTest {
         assertNull(repository.get("teacher-2", draft.id))
     }
 
+    @Test
+    fun fullyClassifiedDraftCreatesOneAtomicChronologicalBatch() = runBlocking {
+        val repository = RetrospectiveDraftRepositoryImpl(database, clock)
+        val draft = retrospectiveDraft()
+        repository.save(TEACHER_ID, draft)
+
+        val prepared = repository.prepareSubmission(TEACHER_ID, draft.id)
+        val events = database.pendingEventDao().getPendingBatchById(
+            TEACHER_ID,
+            prepared.batchId.toString(),
+        )
+        val storedSession = database.sessionDao().getSession(draft.id.toString())
+
+        assertEquals(3, prepared.eventCount)
+        assertEquals(
+            listOf("SessionStarted", "ActivityStarted", "SessionCompleted"),
+            events.map { it.eventType },
+        )
+        assertEquals(listOf(1L, 2L, 3L), events.map { it.sequenceNumber })
+        assertEquals(
+            listOf(draft.startedAt, draft.startedAt, draft.endedAt),
+            events.map { Instant.ofEpochMilli(it.occurredAtEpochMillis) },
+        )
+        assertTrue(events.all { it.batchId == prepared.batchId.toString() })
+        assertEquals(CaptureMode.RETROSPECTIVE.name, storedSession?.session?.captureMode)
+        assertEquals(SessionState.COMPLETED.name, storedSession?.session?.state)
+    }
+
+    @Test
+    fun incompleteDraftDoesNotCreateBatchOrConsumeSequence() = runBlocking {
+        val repository = RetrospectiveDraftRepositoryImpl(database, clock)
+        val draft = retrospectiveDraft().let { complete ->
+            complete.copy(periods = complete.periods.map { it.copy(activity = null) })
+        }
+        repository.save(TEACHER_ID, draft)
+
+        val result = runCatching { repository.prepareSubmission(TEACHER_ID, draft.id) }
+
+        assertTrue(result.isFailure)
+        assertNull(database.deviceStateDao().get())
+        assertTrue(database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).isEmpty())
+        assertNotNull(repository.get(TEACHER_ID, draft.id))
+    }
+
+    @Test
+    fun localOverlapPreservesDraftWithoutCreatingBatch() = runBlocking {
+        val repository = RetrospectiveDraftRepositoryImpl(database, clock)
+        val draft = retrospectiveDraft()
+        database.sessionDao().upsertSession(
+            SessionEntity(
+                id = UUID.randomUUID().toString(),
+                teacherId = TEACHER_ID,
+                captureMode = CaptureMode.LIVE.name,
+                state = SessionState.COMPLETED.name,
+                startedAtEpochMillis = Instant.parse("2026-08-17T12:30:00Z").toEpochMilli(),
+                endedAtEpochMillis = Instant.parse("2026-08-17T13:30:00Z").toEpochMilli(),
+                version = null,
+            )
+        )
+        repository.save(TEACHER_ID, draft)
+
+        val result = runCatching { repository.prepareSubmission(TEACHER_ID, draft.id) }
+
+        assertTrue(result.exceptionOrNull() is SessionTimeOverlapException)
+        assertTrue(database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).isEmpty())
+        assertNotNull(repository.get(TEACHER_ID, draft.id))
+    }
+
+    @Test
+    fun completeAcceptanceDeletesRetrospectiveDraft() = runBlocking {
+        val repository = RetrospectiveDraftRepositoryImpl(database, clock)
+        val draft = retrospectiveDraft()
+        repository.save(TEACHER_ID, draft)
+        repository.prepareSubmission(TEACHER_ID, draft.id)
+
+        val result = EventSyncRepositoryImpl(database, RespondingApi(reject = false))
+            .syncNextBatch(TEACHER_ID)
+
+        assertEquals(3, result.syncedCount)
+        assertNull(repository.get(TEACHER_ID, draft.id))
+        assertNotNull(database.sessionDao().getSession(draft.id.toString()))
+    }
+
+    @Test
+    fun rejectionPreservesDraftAndMarksWholeBatchAsError() = runBlocking {
+        val repository = RetrospectiveDraftRepositoryImpl(database, clock)
+        val draft = retrospectiveDraft()
+        repository.save(TEACHER_ID, draft)
+        val prepared = repository.prepareSubmission(TEACHER_ID, draft.id)
+        val eventIds = database.pendingEventDao().getPendingBatchById(
+            TEACHER_ID,
+            prepared.batchId.toString(),
+        ).map { it.id }
+
+        val result = EventSyncRepositoryImpl(database, RespondingApi(reject = true))
+            .syncNextBatch(TEACHER_ID)
+        val events = database.pendingEventDao().getByIds(eventIds)
+
+        assertEquals(3, result.errorCount)
+        assertNotNull(repository.get(TEACHER_ID, draft.id))
+        assertNotNull(database.sessionDao().getSession(draft.id.toString()))
+        assertEquals(listOf("ERROR", "ERROR", "ERROR"), events.map { it.syncState })
+    }
+
     private fun retrospectiveDraft(): RetrospectiveDraft {
         val start = Instant.parse("2026-08-17T13:00:00Z")
         val end = Instant.parse("2026-08-17T15:00:00Z")
@@ -62,5 +180,24 @@ class RetrospectiveDraftRepositoryImplTest {
                 )
             ),
         )
+    }
+
+    private class RespondingApi(
+        private val reject: Boolean,
+    ) : TrackingEventsApi {
+        override suspend fun sendBatch(request: EventBatchRequestDto): EventBatchResponseDto {
+            val ids = request.events.map { it.getValue("event_id").jsonPrimitive.content }
+            return if (reject) {
+                EventBatchResponseDto(
+                    rejected = listOf(RejectedEventDto(ids.first(), "overlap detected"))
+                )
+            } else {
+                EventBatchResponseDto(accepted = ids)
+            }
+        }
+    }
+
+    private companion object {
+        const val TEACHER_ID = "teacher-1"
     }
 }
