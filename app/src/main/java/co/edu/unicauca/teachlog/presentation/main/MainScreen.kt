@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import co.edu.unicauca.teachlog.presentation.history.HistoryScreen
+import co.edu.unicauca.teachlog.presentation.history.HistoryViewModel
 import co.edu.unicauca.teachlog.presentation.home.HomeScreen
 import co.edu.unicauca.teachlog.presentation.navigation.Routes
 import co.edu.unicauca.teachlog.presentation.profile.ProfileScreen
@@ -33,6 +34,7 @@ private enum class MainDestination(
 fun MainScreen(
     homeViewModel: co.edu.unicauca.teachlog.presentation.home.HomeViewModel,
     retrospectiveViewModel: RetrospectiveViewModel,
+    historyViewModel: HistoryViewModel,
 ) {
     var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
     var isRetrospectiveOpen by rememberSaveable { mutableStateOf(false) }
@@ -58,7 +60,7 @@ fun MainScreen(
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
             when (selectedRoute) {
-                Routes.HISTORY -> HistoryScreen()
+                Routes.HISTORY -> HistoryScreen(historyViewModel)
                 Routes.PROFILE -> ProfileScreen()
                 else -> HomeScreen(
                     homeViewModel,

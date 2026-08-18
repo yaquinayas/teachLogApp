@@ -21,6 +21,7 @@ import co.edu.unicauca.teachlog.data.repository.ActivitySessionRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.EventSyncRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.SessionEditDraftRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.RetrospectiveDraftRepositoryImpl
+import co.edu.unicauca.teachlog.data.repository.SessionHistoryRepositoryImpl
 import co.edu.unicauca.teachlog.data.sync.WorkManagerEventSyncScheduler
 import co.edu.unicauca.teachlog.data.repository.OnboardingRepositoryImpl
 import co.edu.unicauca.teachlog.domain.usecase.CompleteOnboardingUseCase
@@ -38,6 +39,7 @@ import co.edu.unicauca.teachlog.presentation.splash.SplashViewModel
 import co.edu.unicauca.teachlog.presentation.splash.SplashScreen
 import co.edu.unicauca.teachlog.presentation.splash.SplashState
 import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveViewModel
+import co.edu.unicauca.teachlog.presentation.history.HistoryViewModel
 
 
 @Composable
@@ -175,7 +177,18 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     },
                 )
             }
-            MainScreen(homeViewModel, retrospectiveViewModel)
+            val historyViewModel = remember {
+                HistoryViewModel(
+                    repository = SessionHistoryRepositoryImpl(
+                        database = database,
+                        api = ServiceFactory.provideActivitySessionsApi(),
+                    ),
+                    teacherIdProvider = {
+                        tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
+                    },
+                )
+            }
+            MainScreen(homeViewModel, retrospectiveViewModel, historyViewModel)
         }
     }
 }

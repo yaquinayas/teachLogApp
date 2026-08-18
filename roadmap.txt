@@ -473,9 +473,10 @@ Objetivo:
 Consultar sesiones guardadas y corregirlas posteriormente.
 
 Trabajo:
-1. ⬜ Implementar listado agrupado temporalmente. Repositorio, combinación por
-   `session_id` y paginación ya implementados; falta la presentación agrupada.
-2. ⬜ Mostrar fecha, rango horario, duración, actividades principales y tiempo sin clasificar.
+1. ✅ Implementar listado agrupado por fecha local, con carga inicial, reintento
+   y paginación incremental de 20 sesiones.
+2. ✅ Mostrar fecha, rango horario, duración, actividades principales, tiempo sin
+   clasificar y estado local de sincronización.
 3. ⬜ Permitir completar una sesión pendiente.
 4. ⬜ Implementar detalle con distribución temporal.
 5. ⬜ Reutilizar el editor temporal para modificar rango y distribución.

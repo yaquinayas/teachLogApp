@@ -14,6 +14,7 @@ import co.edu.unicauca.teachlog.domain.model.ActivitySession
 import co.edu.unicauca.teachlog.domain.model.CaptureMode
 import co.edu.unicauca.teachlog.domain.model.SessionPause
 import co.edu.unicauca.teachlog.domain.model.SessionState
+import co.edu.unicauca.teachlog.domain.model.SessionSyncState
 import co.edu.unicauca.teachlog.domain.repository.SessionHistoryPage
 import co.edu.unicauca.teachlog.domain.repository.SessionHistoryRepository
 import java.io.IOException
@@ -32,14 +33,22 @@ class SessionHistoryRepositoryImpl(
         }
         remote?.forEach { summary ->
             if (!database.pendingEventDao().hasProtectedChanges(summary.id)) {
-                importDetail(teacherId, api.getSession(summary.id))
+                try {
+                    importDetail(teacherId, api.getSession(summary.id))
+                } catch (_: IOException) {
+                    // La página local sigue disponible y se completará en el siguiente reintento.
+                }
             }
         }
         val sessions = database.sessionDao().getHistoryPage(teacherId, PAGE_SIZE, offset)
             .map { it.toDomain() }
+        val syncStates = sessions.associate { session ->
+            session.id to database.pendingEventDao().getSyncStates(session.id.toString()).toDisplayState()
+        }
         val localHasMore = database.sessionDao().countByTeacher(teacherId) > offset + sessions.size
         return SessionHistoryPage(
             sessions = sessions,
+            syncStates = syncStates,
             hasMore = localHasMore || remote?.size == PAGE_SIZE,
         )
     }
@@ -141,6 +150,13 @@ class SessionHistoryRepositoryImpl(
         },
         version = session.version,
     )
+
+    private fun List<String>.toDisplayState(): SessionSyncState? = when {
+        any { it == "ERROR" } -> SessionSyncState.ERROR
+        any { it == "PENDING" || it == "SYNCING" } -> SessionSyncState.PENDING
+        isNotEmpty() && all { it == "SYNCED" } -> SessionSyncState.SYNCED
+        else -> null
+    }
 
     private companion object {
         const val PAGE_SIZE = 20
