@@ -2,8 +2,11 @@ package co.edu.unicauca.teachlog.presentation.home
 
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
 import co.edu.unicauca.teachlog.domain.model.ActivitySession
+import co.edu.unicauca.teachlog.domain.model.DraftValidationError
+import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
+import java.util.UUID
 
-enum class SelectorPurpose { START_SESSION, RESUME_WITH_ANOTHER_ACTIVITY }
+enum class SelectorPurpose { START_SESSION, RESUME_WITH_ANOTHER_ACTIVITY, ASSIGN_EDITOR_PERIOD }
 
 enum class SyncDisplayState { PENDING, SYNCED, ERROR }
 
@@ -12,6 +15,11 @@ data class HomeState(
     val isCheckingActiveSession: Boolean = false,
     val activeSession: ActivitySession? = null,
     val completedSession: ActivitySession? = null,
+    val isEditorOpen: Boolean = false,
+    val editDraft: SessionEditDraft? = null,
+    val editorErrors: Set<DraftValidationError> = emptySet(),
+    val editingPeriodId: UUID? = null,
+    val isSavingEditor: Boolean = false,
     val nowEpochMillis: Long = 0,
     val syncDisplayState: SyncDisplayState? = null,
     val isSelectorOpen: Boolean = false,

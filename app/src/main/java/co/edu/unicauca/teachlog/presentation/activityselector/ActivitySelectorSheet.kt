@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
 import co.edu.unicauca.teachlog.presentation.home.HomeState
+import co.edu.unicauca.teachlog.presentation.home.SelectorPurpose
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,13 +87,19 @@ fun ActivitySelectorSheet(
 
             Button(
                 onClick = onConfirm,
-                enabled = state.selectedActivity != null && !state.isStartingSession,
+                enabled = state.selectedActivity != null && !state.isStartingSession && !state.isSavingEditor,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp),
             ) {
-                if (state.isStartingSession) CircularProgressIndicator()
-                else Text("Iniciar con esta actividad")
+                if (state.isStartingSession || state.isSavingEditor) CircularProgressIndicator()
+                else Text(
+                    when (state.selectorPurpose) {
+                        SelectorPurpose.START_SESSION -> "Iniciar con esta actividad"
+                        SelectorPurpose.RESUME_WITH_ANOTHER_ACTIVITY -> "Continuar con esta actividad"
+                        SelectorPurpose.ASSIGN_EDITOR_PERIOD -> "Asignar actividad"
+                    }
+                )
             }
         }
     }

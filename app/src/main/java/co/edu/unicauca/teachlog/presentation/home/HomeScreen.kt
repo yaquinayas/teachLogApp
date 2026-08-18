@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import co.edu.unicauca.teachlog.domain.model.SessionState
 import co.edu.unicauca.teachlog.presentation.activityselector.ActivitySelectorSheet
+import co.edu.unicauca.teachlog.presentation.sessioneditor.SessionEditorScreen
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -31,6 +32,29 @@ fun HomeScreen(
     onRegisterPastActivity: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
+
+    if (state.isEditorOpen && state.editDraft != null) {
+        SessionEditorScreen(
+            draft = requireNotNull(state.editDraft),
+            errors = state.editorErrors,
+            isSaving = state.isSavingEditor,
+            onSelectActivity = viewModel::selectPeriodActivity,
+            onSplit = viewModel::splitPeriod,
+            onSave = viewModel::submitEditor,
+            onClose = viewModel::closeEditor,
+        )
+        if (state.isSelectorOpen) {
+            ActivitySelectorSheet(
+                state = state,
+                onDismiss = viewModel::closeActivitySelector,
+                onSearchChange = viewModel::updateSearch,
+                onSelect = viewModel::selectActivity,
+                onLoadMore = viewModel::loadMore,
+                onConfirm = viewModel::confirmActivitySelection,
+            )
+        }
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -53,6 +77,14 @@ fun HomeScreen(
                     Text("${segment.activity.name ?: "Actividad"}: ${formatDuration(activeDurationSeconds(session.copy(segments = listOf(segment)), session.endedAt ?: segment.startedAt))}")
                 }
                 Spacer(Modifier.height(20.dp))
+                OutlinedButton(
+                    onClick = viewModel::openEditor,
+                    enabled = !state.isSavingEditor,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Ajustar distribución")
+                }
+                Spacer(Modifier.height(8.dp))
                 Button(onClick = viewModel::closeSummary, modifier = Modifier.fillMaxWidth()) {
                     Text("Guardar sesión")
                 }

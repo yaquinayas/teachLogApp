@@ -342,8 +342,8 @@ Trabajo:
    docente, paginación y fallback offline.
 2. ✅ Crear un selector reutilizable con búsqueda, recientes, listado completo,
    debounce de 300 ms y carga incremental.
-3. ⬜ Abrirlo desde inicio, sesión activa, sesión pausada y posteriormente desde
-   el editor temporal. Ya está conectado desde el inicio; faltan los demás flujos.
+3. ✅ Abrirlo desde inicio, sesión pausada y editor temporal. Durante una sesión
+   en curso el cambio de actividad exige pausar primero, según el flujo acordado.
 4. ✅ Generar ActivityStarted al iniciar con la actividad seleccionada. El cambio
    de actividad se conectará con la reanudación.
 5. ✅ Generar un segment_id nuevo al iniciar y conservarlo en almacenamiento y evento.
@@ -363,9 +363,9 @@ Elementos por definir:
   debounce de 300 ms a partir de 2 caracteres.
 
 Criterio de cierre:
-- El selector se reutiliza en todos los puntos previstos.
-- Cambiar actividad genera una nueva distribución interna sin mostrar términos técnicos.
-- Las actividades recientes reducen pasos y no requieren favoritos.
+- ✅ El selector se reutiliza en todos los puntos previstos.
+- ✅ Cambiar actividad genera una nueva distribución interna sin mostrar términos técnicos.
+- ✅ Las actividades recientes reducen pasos y no requieren favoritos.
 
 FASE 5 — Resumen y editor temporal reutilizable
 
@@ -380,14 +380,16 @@ Trabajo:
    quedan excluidas.
 3. ✅ Decisión tomada, pendiente de completar implementación: modelo de borrador
    reutilizable con división, asignación, reasignación y modificación de horarios.
-   Las operaciones, validaciones y persistencia Room están implementadas; falta UI.
+   Operaciones, validaciones, Room y UI inicial para dividir/reasignar están
+   implementados; falta edición visual de límites horarios.
 4. ✅ Validar que inicio sea anterior a fin para sesión, periodos y pausas.
 5. ✅ Validar que los periodos y pausas pertenezcan al rango de la sesión.
 6. ✅ Validar que los periodos no se solapen entre sí ni invadan pausas.
 7. ✅ Generar ActivityEdited, ActivityDeleted y SessionEdited según las diferencias
    entre sesión confirmada y borrador, reservando secuencias y batchId en una sola
    transacción Room. El lote no se mezcla ni divide durante la sincronización.
-8. Reutilizar el selector de actividades de la fase 4.
+8. ✅ Reutilizar el selector de actividades de la fase 4 para reasignar periodos
+   desde el editor.
 9. ✅ Derivar el estado UNCLASSIFIED, PARTIALLY_CLASSIFIED o CLASSIFIED sin
    persistirlo y bloquear el envío mientras no sea CLASSIFIED.
 
@@ -411,7 +413,8 @@ Criterio de cierre:
 - ✅ Una sesión y su borrador pueden conservarse sin clasificación completa, pero
   no se prepara el envío hasta clasificar todo el tiempo activo.
 - ✅ Dividir y reasignar periodos conserva las invariantes temporales.
-- El mismo editor queda preparado para resumen, registro pasado, historial y recuperación.
+- ✅ El componente del editor recibe borrador y callbacks, por lo que queda
+  preparado para resumen, registro pasado, historial y recuperación.
 
 FASE 6 — Registro de actividad pasada y conflictos
 

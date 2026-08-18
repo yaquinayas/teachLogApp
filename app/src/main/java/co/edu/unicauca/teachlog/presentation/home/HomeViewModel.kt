@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.EventSyncState
+import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
 import co.edu.unicauca.teachlog.domain.repository.ActivityDefinitionRepository
 import co.edu.unicauca.teachlog.domain.repository.ActivitySessionRepository
 import co.edu.unicauca.teachlog.domain.repository.ActiveSessionRecoveryRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
+import co.edu.unicauca.teachlog.domain.repository.SessionEditDraftRepository
 import java.time.Clock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,6 +27,7 @@ class HomeViewModel(
     private val activeSessionRecoveryRepository: ActiveSessionRecoveryRepository,
     private val eventSyncRepository: EventSyncRepository,
     private val eventSyncScheduler: EventSyncScheduler,
+    private val sessionEditDraftRepository: SessionEditDraftRepository,
     private val observeEventSyncStates: (String) -> Flow<List<String>>,
     private val teacherIdProvider: suspend () -> String?,
     private val clock: Clock = Clock.systemUTC(),
@@ -122,6 +125,7 @@ class HomeViewModel(
         when (_state.value.selectorPurpose) {
             SelectorPurpose.START_SESSION -> startSession()
             SelectorPurpose.RESUME_WITH_ANOTHER_ACTIVITY -> resumeSession(_state.value.selectedActivity)
+            SelectorPurpose.ASSIGN_EDITOR_PERIOD -> assignSelectedActivityToPeriod()
         }
     }
 
@@ -161,6 +165,78 @@ class HomeViewModel(
         _state.update { it.copy(completedSession = null, message = null) }
     }
 
+    fun openEditor() {
+        val teacher = teacherId ?: return
+        val session = _state.value.completedSession ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(isSavingEditor = true, message = null) }
+            runCatching {
+                sessionEditDraftRepository.getDraft(teacher, session.id)
+                    ?: SessionEditDraft.from(session).also { draft ->
+                        sessionEditDraftRepository.saveDraft(teacher, draft)
+                    }
+            }.onSuccess { draft ->
+                _state.update {
+                    it.copy(
+                        isEditorOpen = true,
+                        editDraft = draft,
+                        editorErrors = draft.validateForSubmission(),
+                        isSavingEditor = false,
+                    )
+                }
+            }.onFailure { showEditorError("No fue posible abrir la distribución.") }
+        }
+    }
+
+    fun closeEditor() {
+        persistCurrentDraft(closeAfterSave = true)
+    }
+
+    fun selectPeriodActivity(periodId: java.util.UUID) {
+        _state.update { it.copy(editingPeriodId = periodId) }
+        openSelector(SelectorPurpose.ASSIGN_EDITOR_PERIOD)
+    }
+
+    fun splitPeriod(periodId: java.util.UUID) {
+        val draft = _state.value.editDraft ?: return
+        val period = draft.periods.singleOrNull { it.id == periodId } ?: return
+        val durationSeconds = java.time.Duration.between(period.startedAt, period.endedAt).seconds
+        if (durationSeconds < 2) return
+        val updated = draft.splitPeriod(
+            periodId = periodId,
+            splitAt = period.startedAt.plusSeconds(durationSeconds / 2),
+        )
+        updateDraft(updated)
+    }
+
+    fun submitEditor() {
+        val teacher = teacherId ?: return
+        val draft = _state.value.editDraft ?: return
+        val errors = draft.validateForSubmission()
+        if (errors.isNotEmpty()) {
+            _state.update { it.copy(editorErrors = errors) }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(isSavingEditor = true, message = null) }
+            runCatching {
+                sessionEditDraftRepository.saveDraft(teacher, draft)
+                sessionEditDraftRepository.prepareSubmission(teacher, draft.sessionId)
+            }.onSuccess {
+                eventSyncScheduler.schedulePendingSync(teacher)
+                _state.update {
+                    it.copy(
+                        isEditorOpen = false,
+                        editDraft = null,
+                        isSavingEditor = false,
+                        syncDisplayState = SyncDisplayState.PENDING,
+                        message = "Pendiente de sincronizar",
+                    )
+                }
+            }.onFailure { showEditorError("No fue posible guardar los cambios.") }
+        }
+    }
+
     private fun startSession() {
         val currentTeacherId = teacherId ?: return
         val selected = _state.value.selectedActivity ?: return
@@ -189,6 +265,53 @@ class HomeViewModel(
                 }
             }.onFailure { showActionError("No fue posible iniciar la sesión.") }
         }
+    }
+
+    private fun assignSelectedActivityToPeriod() {
+        val selected = _state.value.selectedActivity ?: return
+        val periodId = _state.value.editingPeriodId ?: return
+        val draft = _state.value.editDraft ?: return
+        val updated = draft.assignActivity(periodId, ActivityReference(selected.id, selected.name))
+        _state.update {
+            it.copy(
+                editDraft = updated,
+                editorErrors = updated.validateForSubmission(),
+                isSelectorOpen = false,
+                selectedActivity = null,
+                editingPeriodId = null,
+            )
+        }
+        persistCurrentDraft(closeAfterSave = false)
+    }
+
+    private fun updateDraft(draft: SessionEditDraft) {
+        _state.update {
+            it.copy(editDraft = draft, editorErrors = draft.validateForSubmission())
+        }
+        persistCurrentDraft(closeAfterSave = false)
+    }
+
+    private fun persistCurrentDraft(closeAfterSave: Boolean) {
+        val teacher = teacherId ?: return
+        val draft = _state.value.editDraft ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(isSavingEditor = true, message = null) }
+            runCatching { sessionEditDraftRepository.saveDraft(teacher, draft) }
+                .onSuccess {
+                    _state.update {
+                        it.copy(
+                            isEditorOpen = if (closeAfterSave) false else it.isEditorOpen,
+                            editDraft = if (closeAfterSave) null else it.editDraft,
+                            isSavingEditor = false,
+                        )
+                    }
+                }
+                .onFailure { showEditorError("No fue posible conservar el borrador.") }
+        }
+    }
+
+    private fun showEditorError(message: String) {
+        _state.update { it.copy(isSavingEditor = false, message = message) }
     }
 
     private fun resumeSession(activity: ActivityDefinition?) =
