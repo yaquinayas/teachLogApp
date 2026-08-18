@@ -14,6 +14,7 @@ class JwtClaimsReaderTest {
             .encodeToString("{\"sub\":\"teacher-123\",\"email\":\"teacher@example.com\"}".toByteArray())
 
         assertEquals("teacher-123", reader.subject("header.$payload.signature"))
+        assertEquals("teacher@example.com", reader.email("header.$payload.signature"))
     }
 
     @Test

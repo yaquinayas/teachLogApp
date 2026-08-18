@@ -17,6 +17,7 @@ import co.edu.unicauca.teachlog.presentation.history.HistoryViewModel
 import co.edu.unicauca.teachlog.presentation.home.HomeScreen
 import co.edu.unicauca.teachlog.presentation.navigation.Routes
 import co.edu.unicauca.teachlog.presentation.profile.ProfileScreen
+import co.edu.unicauca.teachlog.presentation.profile.ProfileViewModel
 import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveScreen
 import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveViewModel
 
@@ -35,7 +36,9 @@ fun MainScreen(
     homeViewModel: co.edu.unicauca.teachlog.presentation.home.HomeViewModel,
     retrospectiveViewModel: RetrospectiveViewModel,
     historyViewModel: HistoryViewModel,
+    profileViewModel: ProfileViewModel,
     onCompleteOnboarding: () -> Unit,
+    onLoggedOut: () -> Unit,
 ) {
     var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
     var isRetrospectiveOpen by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +65,7 @@ fun MainScreen(
         Box(modifier = Modifier.padding(padding)) {
             when (selectedRoute) {
                 Routes.HISTORY -> HistoryScreen(historyViewModel)
-                Routes.PROFILE -> ProfileScreen()
+                Routes.PROFILE -> ProfileScreen(profileViewModel, onLoggedOut)
                 else -> HomeScreen(
                     homeViewModel,
                     onRegisterPastActivity = { isRetrospectiveOpen = true },

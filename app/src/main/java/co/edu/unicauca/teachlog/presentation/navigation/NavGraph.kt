@@ -40,6 +40,7 @@ import co.edu.unicauca.teachlog.presentation.splash.SplashScreen
 import co.edu.unicauca.teachlog.presentation.splash.SplashState
 import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveViewModel
 import co.edu.unicauca.teachlog.presentation.history.HistoryViewModel
+import co.edu.unicauca.teachlog.presentation.profile.ProfileViewModel
 
 
 @Composable
@@ -198,11 +199,30 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     },
                 )
             }
+            val profileViewModel = remember {
+                ProfileViewModel(
+                    tokenProvider = tokenStore::getTokenOnce,
+                    clearCredentials = tokenStore::clearToken,
+                    onboardingStatusProvider = getOnboardingStatus::invoke,
+                    eventSyncRepository = EventSyncRepositoryImpl(
+                        database = database,
+                        api = ServiceFactory.provideTrackingEventsApi(),
+                    ),
+                    eventSyncScheduler = WorkManagerEventSyncScheduler(context),
+                )
+            }
             MainScreen(
                 homeViewModel,
                 retrospectiveViewModel,
                 historyViewModel,
+                profileViewModel,
                 onCompleteOnboarding = { navController.navigate(Routes.ONBOARDING) },
+                onLoggedOut = {
+                    navController.navigate(Routes.LOGIN) {
+                        popUpTo(Routes.HOME) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
             )
         }
     }

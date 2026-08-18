@@ -48,6 +48,11 @@ class WorkManagerEventSyncScheduler(context: Context) : EventSyncScheduler {
         )
     }
 
+    override fun cancelSync(teacherId: String) {
+        workManager.cancelUniqueWork("event-sync-once-$teacherId")
+        workManager.cancelUniqueWork("event-sync-periodic-$teacherId")
+    }
+
     private fun inputData(teacherId: String): Data =
         Data.Builder().putString(EventSyncWorker.KEY_TEACHER_ID, teacherId).build()
 

@@ -563,11 +563,15 @@ Objetivo:
 Completar el tercer destino principal.
 
 Trabajo:
-1. Mostrar nombre, correo e información institucional disponible.
-2. Mostrar el estado de la encuesta inicial como información separada del perfil.
-3. Implementar cierre de sesión.
-4. Definir el tratamiento de sesiones y eventos pendientes antes de borrar credenciales.
-5. Volver a Login limpiando el back stack.
+1. ✅ Mostrar el correo disponible en el claim `email`. Nombre e información
+   institucional no se muestran porque no existe contrato backend.
+2. ✅ Mostrar el estado de la encuesta inicial como información separada del perfil.
+3. ✅ Implementar cierre de sesión con confirmación y eliminación local de access
+   token y refresh token.
+4. ✅ Intentar sincronizar todos los batches mientras exista progreso, sin bloquear
+   el cierre ante fallo; conservar sesiones, segmentos, outbox y sesión activa
+   aislados por `teacher_id`, y cancelar los trabajos WorkManager del docente.
+5. ✅ Volver a Login eliminando Home del back stack.
 
 Dependencias:
 - Email disponible en el JWT para el Perfil del MVP.
@@ -586,8 +590,8 @@ Elementos por definir:
   segmentos, outbox y sesión activa del docente para su recuperación posterior.
 
 Criterio de cierre:
-- Perfil muestra únicamente información soportada por contratos reales.
-- Cerrar sesión no mezcla datos entre docentes ni elimina eventos sin una política explícita.
+- ✅ Perfil muestra únicamente información soportada por contratos reales.
+- ✅ Cerrar sesión no mezcla datos entre docentes ni elimina eventos sin una política explícita.
 
 FASE 10 — Sugerencia de actividades
 
