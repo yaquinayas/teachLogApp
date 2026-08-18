@@ -9,6 +9,7 @@ import co.edu.unicauca.teachlog.data.local.entity.PendingEventEntity
 import co.edu.unicauca.teachlog.data.local.entity.SessionEditDraftEntity
 import co.edu.unicauca.teachlog.data.local.model.SessionEditDraftWithPeriods
 import co.edu.unicauca.teachlog.data.local.model.SessionWithDetails
+import co.edu.unicauca.teachlog.data.remote.api.ActivitySessionsApi
 import co.edu.unicauca.teachlog.domain.model.ActivityEvent
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.DraftActivityPeriod
@@ -19,6 +20,9 @@ import co.edu.unicauca.teachlog.domain.model.SessionState
 import co.edu.unicauca.teachlog.domain.repository.InvalidSessionEditDraftException
 import co.edu.unicauca.teachlog.domain.repository.PreparedEditBatch
 import co.edu.unicauca.teachlog.domain.repository.SessionEditDraftRepository
+import co.edu.unicauca.teachlog.domain.repository.ConflictingSession
+import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -28,6 +32,7 @@ class SessionEditDraftRepositoryImpl(
     private val clock: Clock = Clock.systemUTC(),
     private val payloadCodec: EventPayloadCodec = EventPayloadCodec(),
     private val uuidFactory: () -> UUID = UUID::randomUUID,
+    private val activitySessionsApi: ActivitySessionsApi? = null,
 ) : SessionEditDraftRepository {
     override suspend fun saveDraft(teacherId: String, draft: SessionEditDraft) {
         database.withTransaction {
@@ -62,7 +67,19 @@ class SessionEditDraftRepositoryImpl(
     override suspend fun prepareSubmission(
         teacherId: String,
         sessionId: UUID,
-    ): PreparedEditBatch? = database.withTransaction {
+    ): PreparedEditBatch? {
+        val previewOriginal = requireCompletedOwnedSession(teacherId, sessionId)
+        val previewStored = requireNotNull(
+            database.sessionEditDraftDao().getDraft(sessionId.toString())
+        ) { "Session edit draft not found" }
+        require(previewStored.draft.teacherId == teacherId) { "Draft belongs to another teacher" }
+        require(previewStored.draft.status != STATUS_PREPARED) { "Draft already has a prepared batch" }
+        val preview = previewStored.toDomain(previewOriginal)
+        val previewErrors = preview.validateForSubmission()
+        if (previewErrors.isNotEmpty()) throw InvalidSessionEditDraftException(previewErrors)
+        findOverlap(teacherId, preview)?.let { throw SessionTimeOverlapException(it) }
+
+        return database.withTransaction {
         val original = requireCompletedOwnedSession(teacherId, sessionId)
         val storedDraft = requireNotNull(database.sessionEditDraftDao().getDraft(sessionId.toString())) {
             "Session edit draft not found"
@@ -114,6 +131,54 @@ class SessionEditDraftRepositoryImpl(
             )
         )
         PreparedEditBatch(batchId, events.size)
+        }
+    }
+
+    private suspend fun findOverlap(
+        teacherId: String,
+        draft: SessionEditDraft,
+    ): ConflictingSession? {
+        database.sessionDao().findOverlap(
+            teacherId = teacherId,
+            excludedSessionId = draft.sessionId.toString(),
+            startedAtEpochMillis = draft.startedAt.toEpochMilli(),
+            endedAtEpochMillis = draft.endedAt.toEpochMilli(),
+        )?.let { conflict ->
+            return ConflictingSession(
+                sessionId = UUID.fromString(conflict.id),
+                startedAt = Instant.ofEpochMilli(conflict.startedAtEpochMillis),
+                endedAt = conflict.endedAtEpochMillis?.let(Instant::ofEpochMilli),
+            )
+        }
+
+        val api = activitySessionsApi ?: return null
+        var offset = 0
+        while (true) {
+            val page = try {
+                api.getSessions(
+                    startedFrom = draft.startedAt.toString(),
+                    startedTo = draft.endedAt.toString(),
+                    limit = REMOTE_PAGE_SIZE,
+                    offset = offset,
+                )
+            } catch (_: IOException) {
+                return null
+            }
+            page.firstOrNull { remote ->
+                remote.id != draft.sessionId.toString() &&
+                    !remote.state.equals(SessionState.CANCELLED.name, ignoreCase = true) &&
+                    Instant.parse(remote.started_at) < draft.endedAt &&
+                    (remote.ended_at == null || Instant.parse(remote.ended_at) > draft.startedAt)
+            }?.let { remote ->
+                return ConflictingSession(
+                    sessionId = UUID.fromString(remote.id),
+                    startedAt = Instant.parse(remote.started_at),
+                    endedAt = remote.ended_at?.let(Instant::parse),
+                )
+            }
+            if (page.size < REMOTE_PAGE_SIZE) return null
+            offset += REMOTE_PAGE_SIZE
+        }
     }
 
     private fun buildEvents(
@@ -215,5 +280,6 @@ class SessionEditDraftRepositoryImpl(
         const val STATUS_PREPARED = "PREPARED"
         const val MAX_BATCH_SIZE = 50
         const val FIRST_SEQUENCE_NUMBER = 1L
+        const val REMOTE_PAGE_SIZE = 100
     }
 }

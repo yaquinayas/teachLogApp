@@ -38,6 +38,7 @@ fun HomeScreen(
         SessionEditorScreen(
             draft = requireNotNull(state.editDraft),
             errors = state.editorErrors,
+            message = state.message,
             isSaving = state.isSavingEditor,
             onSelectActivity = viewModel::selectPeriodActivity,
             onSplit = viewModel::splitPeriod,

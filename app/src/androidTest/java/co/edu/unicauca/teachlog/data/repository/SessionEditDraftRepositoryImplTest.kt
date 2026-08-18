@@ -4,7 +4,11 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import co.edu.unicauca.teachlog.data.local.TeachLogDatabase
+import co.edu.unicauca.teachlog.data.local.entity.SessionEntity
+import co.edu.unicauca.teachlog.data.remote.api.ActivitySessionsApi
 import co.edu.unicauca.teachlog.data.remote.api.TrackingEventsApi
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
 import co.edu.unicauca.teachlog.data.remote.dto.EventBatchRequestDto
 import co.edu.unicauca.teachlog.data.remote.dto.EventBatchResponseDto
 import co.edu.unicauca.teachlog.data.remote.dto.RejectedEventDto
@@ -12,6 +16,7 @@ import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.DraftActivityPeriod
 import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
 import co.edu.unicauca.teachlog.domain.repository.InvalidSessionEditDraftException
+import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -139,6 +144,68 @@ class SessionEditDraftRepositoryImplTest {
         assertNotNull(repository.getDraft(TEACHER_ID, session.id))
     }
 
+    @Test
+    fun localOverlapPreservesEditDraftWithoutCreatingBatch() = runBlocking {
+        val session = completedSession()
+        markLifecycleEventsSynced()
+        val repository = SessionEditDraftRepositoryImpl(database, clock)
+        val original = SessionEditDraft.from(session)
+        val edited = original.updateSessionRange(
+            Instant.parse("2026-08-17T12:00:00Z"),
+            original.endedAt,
+        ).updatePeriod(
+            original.periods.single().id,
+            Instant.parse("2026-08-17T12:00:00Z"),
+            original.periods.single().endedAt,
+        )
+        database.sessionDao().upsertSession(
+            SessionEntity(
+                id = UUID.randomUUID().toString(),
+                teacherId = TEACHER_ID,
+                captureMode = "LIVE",
+                state = "COMPLETED",
+                startedAtEpochMillis = Instant.parse("2026-08-17T11:30:00Z").toEpochMilli(),
+                endedAtEpochMillis = Instant.parse("2026-08-17T12:30:00Z").toEpochMilli(),
+                version = 1,
+            )
+        )
+        repository.saveDraft(TEACHER_ID, edited)
+
+        val result = runCatching { repository.prepareSubmission(TEACHER_ID, session.id) }
+
+        assertTrue(result.exceptionOrNull() is SessionTimeOverlapException)
+        assertTrue(database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).isEmpty())
+        assertNotNull(repository.getDraft(TEACHER_ID, session.id))
+    }
+
+    @Test
+    fun remoteOverlapPreservesEditDraftWithoutCreatingBatch() = runBlocking {
+        val session = completedSession()
+        markLifecycleEventsSynced()
+        val conflict = ActivitySessionSummaryDto(
+            id = UUID.randomUUID().toString(),
+            state = "Completed",
+            capture_mode = "LIVE",
+            started_at = "2026-08-17T14:00:00Z",
+            ended_at = "2026-08-17T16:00:00Z",
+            total_duration_seconds = 7200,
+            segment_count = 1,
+        )
+        val repository = SessionEditDraftRepositoryImpl(
+            database = database,
+            clock = clock,
+            activitySessionsApi = FakeSessionsApi(listOf(conflict)),
+        )
+        val draft = SessionEditDraft.from(session)
+        repository.saveDraft(TEACHER_ID, draft)
+
+        val result = runCatching { repository.prepareSubmission(TEACHER_ID, session.id) }
+
+        assertTrue(result.exceptionOrNull() is SessionTimeOverlapException)
+        assertTrue(database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).isEmpty())
+        assertNotNull(repository.getDraft(TEACHER_ID, session.id))
+    }
+
     private suspend fun completedSession() = ActivitySessionRepositoryImpl(database).let { repository ->
         val session = repository.startLiveSession(
             TEACHER_ID,
@@ -170,6 +237,22 @@ class SessionEditDraftRepositoryImplTest {
                 EventBatchResponseDto(accepted = ids)
             }
         }
+    }
+
+    private class FakeSessionsApi(
+        private val sessions: List<ActivitySessionSummaryDto>,
+    ) : ActivitySessionsApi {
+        override suspend fun getSessions(
+            startedFrom: String?,
+            startedTo: String?,
+            limit: Int,
+            offset: Int,
+        ): List<ActivitySessionSummaryDto> = sessions.drop(offset).take(limit)
+
+        override suspend fun getSession(sessionId: String): ActivitySessionDetailDto =
+            error("Not used")
+
+        override suspend fun getActiveSession(): ActivitySessionDetailDto? = null
     }
 
     private companion object {

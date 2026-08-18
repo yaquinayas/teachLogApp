@@ -40,6 +40,7 @@ fun RetrospectiveScreen(
         SessionEditorScreen(
             draft = editor,
             errors = state.editorErrors,
+            message = state.message,
             isSaving = state.isSaving,
             onSelectActivity = viewModel::selectEditorPeriod,
             onSplit = viewModel::split,

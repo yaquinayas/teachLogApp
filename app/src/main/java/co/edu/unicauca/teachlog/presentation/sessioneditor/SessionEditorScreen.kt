@@ -37,6 +37,7 @@ import java.util.UUID
 fun SessionEditorScreen(
     draft: SessionEditDraft,
     errors: Set<DraftValidationError>,
+    message: String? = null,
     isSaving: Boolean,
     onSelectActivity: (UUID) -> Unit,
     onSplit: (UUID) -> Unit,
@@ -99,6 +100,10 @@ fun SessionEditorScreen(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+        }
+
+        message?.let { value ->
+            item { Text(value, color = MaterialTheme.colorScheme.error) }
         }
 
         item {
