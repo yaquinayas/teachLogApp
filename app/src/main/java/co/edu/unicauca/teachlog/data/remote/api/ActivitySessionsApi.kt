@@ -2,9 +2,11 @@ package co.edu.unicauca.teachlog.data.remote.api
 
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
+import kotlinx.serialization.json.JsonElement
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.Response
 
 interface ActivitySessionsApi {
     @GET("activity-sessions")
@@ -21,5 +23,5 @@ interface ActivitySessionsApi {
     ): ActivitySessionDetailDto
 
     @GET("activity-sessions/active")
-    suspend fun getActiveSession(): ActivitySessionDetailDto?
+    suspend fun getActiveSession(): Response<JsonElement>
 }

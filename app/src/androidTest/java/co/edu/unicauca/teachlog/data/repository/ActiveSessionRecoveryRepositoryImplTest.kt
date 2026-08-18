@@ -12,6 +12,12 @@ import co.edu.unicauca.teachlog.data.remote.dto.StoredActivityEventDto
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.encodeToJsonElement
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +25,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import retrofit2.HttpException
+import retrofit2.Response
 
 @RunWith(AndroidJUnit4::class)
 class ActiveSessionRecoveryRepositoryImplTest {
@@ -65,6 +73,38 @@ class ActiveSessionRecoveryRepositoryImplTest {
         assertTrue(canStart)
     }
 
+    @Test
+    fun successfulNullResponseAllowsStartWhenThereIsNoRemoteActiveSession() = runBlocking {
+        val canStart = ActiveSessionRecoveryRepositoryImpl(
+            database,
+            FakeActivitySessionsApi(active = null),
+        ).canStartNewSession(TEACHER_ID)
+
+        assertTrue(canStart)
+    }
+
+    @Test
+    fun notFoundResponseAllowsStartWhenThereIsNoRemoteActiveSession() = runBlocking {
+        val api = FakeActivitySessionsApi(null).apply { failure = httpError(404) }
+
+        val canStart = ActiveSessionRecoveryRepositoryImpl(database, api)
+            .canStartNewSession(TEACHER_ID)
+
+        assertTrue(canStart)
+    }
+
+    @Test
+    fun serverErrorIsNotTreatedAsAbsenceOfActiveSession() = runBlocking {
+        val api = FakeActivitySessionsApi(null).apply { failure = httpError(500) }
+
+        val result = runCatching {
+            ActiveSessionRecoveryRepositoryImpl(database, api)
+                .canStartNewSession(TEACHER_ID)
+        }
+
+        assertTrue(result.exceptionOrNull() is HttpException)
+    }
+
     private class FakeActivitySessionsApi(
         private val active: ActivitySessionDetailDto?,
     ) : ActivitySessionsApi {
@@ -80,9 +120,9 @@ class ActiveSessionRecoveryRepositoryImplTest {
         override suspend fun getSession(sessionId: String): ActivitySessionDetailDto =
             error("Not used")
 
-        override suspend fun getActiveSession(): ActivitySessionDetailDto? {
+        override suspend fun getActiveSession(): Response<JsonElement> {
             failure?.let { throw it }
-            return active
+            return Response.success(active?.let(Json::encodeToJsonElement) ?: JsonNull)
         }
     }
 
@@ -115,6 +155,13 @@ class ActiveSessionRecoveryRepositoryImplTest {
                     payload = JsonObject(emptyMap()),
                 )
             ),
+        )
+
+        fun httpError(code: Int) = HttpException(
+            Response.error<Any>(
+                code,
+                "{}".toResponseBody("application/json".toMediaType()),
+            )
         )
     }
 }

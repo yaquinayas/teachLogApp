@@ -31,6 +31,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import retrofit2.Response
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 
 @RunWith(AndroidJUnit4::class)
 class SessionEditDraftRepositoryImplTest {
@@ -252,7 +255,8 @@ class SessionEditDraftRepositoryImplTest {
         override suspend fun getSession(sessionId: String): ActivitySessionDetailDto =
             error("Not used")
 
-        override suspend fun getActiveSession(): ActivitySessionDetailDto? = null
+        override suspend fun getActiveSession(): Response<JsonElement> =
+            Response.success(JsonNull)
     }
 
     private companion object {

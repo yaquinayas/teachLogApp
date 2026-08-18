@@ -633,15 +633,20 @@ Objetivo:
 Validar el conjunto completo antes de distribución.
 
 Trabajo:
-1. Ejecutar pruebas de los flujos críticos con y sin conexión.
-2. Probar recreación de Activity, suspensión del proceso y reinicio del dispositivo.
-3. Probar reintentos, timeouts, respuestas accepted/ignored/rejected y errores 4xx/5xx.
-4. Probar múltiples sesiones del usuario autenticado en un mismo batch.
-5. Verificar accesibilidad, textos, estados de carga y acciones principales.
-6. Verificar que no se solicitan permisos de salud ni wearables.
-7. Verificar HTTPS y configuración de ambiente para producción.
-8. Eliminar dependencias de UUID y rutas fijas usadas durante el prototipo.
-9. Ejecutar pruebas unitarias, instrumentadas y ensamblado de depuración y release.
+1. ⬜ Ejecutar pruebas de los flujos críticos con y sin conexión.
+2. ⬜ Probar recreación de Activity, suspensión del proceso y reinicio del dispositivo.
+3. ⬜ Probar reintentos, timeouts, respuestas accepted/ignored/rejected y errores
+   4xx/5xx. Ya están automatizados accepted, ignored, rejected, respuesta parcial,
+   fallo de transporte, 403 y 500; faltan timeout y validación del reintento de
+   WorkManager.
+4. ✅ Probar múltiples sesiones del usuario autenticado en un mismo batch.
+5. ⬜ Verificar accesibilidad, textos, estados de carga y acciones principales.
+6. ✅ Verificar que no se solicitan permisos de salud ni wearables. El manifest
+   solicita únicamente `android.permission.INTERNET`.
+7. ⚠️ Verificar HTTPS y configuración de ambiente para producción.
+8. ⬜ Eliminar identificadores y rutas fijas usadas durante el prototipo. UUID se
+   conserva como tipo contractual y de dominio.
+9. ⬜ Ejecutar pruebas unitarias, instrumentadas y ensamblado de depuración y release.
 
 Tarea futura fuera del MVP:
 - ⬜ Incorporar en backend un endpoint que identifique el formulario de
@@ -653,17 +658,25 @@ Tarea futura fuera del MVP:
   válido devuelto por las reglas del `ZoneId` persistido.
 
 Elementos por definir:
-- Matriz de dispositivos, versiones Android y condiciones de red soportadas.
-- Criterios cuantitativos mínimos de cobertura y rendimiento.
-- Configuración, credenciales y procedimiento de validación del ambiente release.
-- Criterios de aceptación final y responsable de aprobar cada flujo del MVP.
+- ⚠️ Matriz de dispositivos, versiones Android y condiciones de red soportadas.
+- ⚠️ Criterios cuantitativos mínimos de cobertura y rendimiento.
+- ⚠️ Configuración, credenciales, URL HTTPS de los servicios de autenticación,
+  formularios y tracking, y procedimiento de validación del ambiente release.
+- ⚠️ Criterios de aceptación final y responsable de aprobar cada flujo del MVP.
+
+Avance de validación automatizada:
+- ✅ Sincronización de eventos `accepted`, `ignored` y `rejected`.
+- ✅ Respuesta parcial: los eventos no reportados permanecen pendientes.
+- ✅ Fallos de transporte y HTTP 500: el outbox permanece pendiente y reintentable.
+- ✅ HTTP 403: el batch se marca con error sin eliminar sus eventos.
+- ✅ Envío conjunto de eventos pertenecientes a múltiples sesiones del mismo docente.
 
 Criterio de cierre:
-- Flujos críticos cubiertos por pruebas automatizadas y manuales.
-- No hay pérdida de eventos en escenarios offline o reintentos.
-- La aplicación no muestra errores técnicos HTTP.
-- La configuración de producción usa HTTPS.
-- El MVP cumple los escenarios acordados en AGENTS.md.
+- ⬜ Flujos críticos cubiertos por pruebas automatizadas y manuales.
+- ⬜ No hay pérdida de eventos en escenarios offline o reintentos.
+- ⬜ La aplicación no muestra errores técnicos HTTP.
+- ⚠️ La configuración de producción usa HTTPS.
+- ⬜ El MVP cumple los escenarios acordados en AGENTS.md.
 
 5. ORDEN DE ENTREGA RECOMENDADO
 

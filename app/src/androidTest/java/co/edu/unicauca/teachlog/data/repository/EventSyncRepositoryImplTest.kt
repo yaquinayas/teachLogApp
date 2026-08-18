@@ -75,6 +75,97 @@ class EventSyncRepositoryImplTest {
     }
 
     @Test
+    fun ignoredEventsAreMarkedAsSynced() = runBlocking {
+        createTwoPendingEvents()
+        val eventIds = database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).map { it.id }
+        val api = FakeTrackingEventsApi {
+            EventBatchResponseDto(ignored = eventIds)
+        }
+
+        val result = EventSyncRepositoryImpl(database, api).syncNextBatch(TEACHER_ID)
+        val stored = database.pendingEventDao().getByIds(eventIds)
+
+        assertEquals(eventIds.size, result.syncedCount)
+        assertEquals(0, result.pendingCount)
+        assertEquals(listOf("SYNCED", "SYNCED"), stored.map { it.syncState })
+    }
+
+    @Test
+    fun incompleteResponseLeavesUnreportedEventsPending() = runBlocking {
+        createTwoPendingEvents()
+        val eventIds = database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).map { it.id }
+        val api = FakeTrackingEventsApi {
+            EventBatchResponseDto(accepted = listOf(eventIds.first()))
+        }
+
+        val result = EventSyncRepositoryImpl(database, api).syncNextBatch(TEACHER_ID)
+        val stored = database.pendingEventDao().getByIds(eventIds).associateBy { it.id }
+
+        assertEquals(1, result.syncedCount)
+        assertEquals(1, result.pendingCount)
+        assertEquals("SYNCED", stored.getValue(eventIds.first()).syncState)
+        assertEquals("PENDING", stored.getValue(eventIds.last()).syncState)
+    }
+
+    @Test
+    fun serverFailureLeavesEveryEventPending() = runBlocking {
+        createTwoPendingEvents()
+        val api = FakeTrackingEventsApi {
+            throw HttpException(
+                Response.error<Any>(
+                    500,
+                    "{}".toResponseBody("application/json".toMediaType()),
+                )
+            )
+        }
+
+        val result = runCatching {
+            EventSyncRepositoryImpl(database, api).syncNextBatch(TEACHER_ID)
+        }
+
+        assertEquals(true, result.isFailure)
+        assertEquals(2, database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).size)
+    }
+
+    @Test
+    fun eventsFromMultipleCompletedSessionsAreSentInOneBatch() = runBlocking {
+        val repository = ActivitySessionRepositoryImpl(database)
+        val first = repository.startLiveSession(
+            TEACHER_ID,
+            ActivityReference(UUID.randomUUID(), "Planeación"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+        repository.completeSession(
+            TEACHER_ID,
+            first.id,
+            Instant.parse("2026-08-17T14:00:00Z"),
+        )
+        val second = repository.startLiveSession(
+            TEACHER_ID,
+            ActivityReference(UUID.randomUUID(), "Evaluación"),
+            Instant.parse("2026-08-17T15:00:00Z"),
+        )
+        repository.completeSession(
+            TEACHER_ID,
+            second.id,
+            Instant.parse("2026-08-17T16:00:00Z"),
+        )
+        val pending = database.pendingEventDao().getPendingBatch(TEACHER_ID, 50)
+        var sentEventCount = 0
+        val api = FakeTrackingEventsApi { request ->
+            sentEventCount = request.events.size
+            EventBatchResponseDto(accepted = pending.map { it.id })
+        }
+
+        val result = EventSyncRepositoryImpl(database, api).syncNextBatch(TEACHER_ID)
+
+        assertEquals(2, pending.map { it.sessionId }.distinct().size)
+        assertEquals(6, sentEventCount)
+        assertEquals(6, result.syncedCount)
+        assertEquals(0, result.pendingCount)
+    }
+
+    @Test
     fun forbiddenResponseMarksSentBatchAsError() = runBlocking {
         createTwoPendingEvents()
         val eventIds = database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).map { it.id }

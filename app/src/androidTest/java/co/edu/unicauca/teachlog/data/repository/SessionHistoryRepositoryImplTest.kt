@@ -17,6 +17,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import retrofit2.Response
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 
 @RunWith(AndroidJUnit4::class)
 class SessionHistoryRepositoryImplTest {
@@ -92,7 +95,8 @@ class SessionHistoryRepositoryImplTest {
             return details.single { it.id == sessionId }
         }
 
-        override suspend fun getActiveSession(): ActivitySessionDetailDto? = null
+        override suspend fun getActiveSession(): Response<JsonElement> =
+            Response.success(JsonNull)
     }
 
     private companion object {

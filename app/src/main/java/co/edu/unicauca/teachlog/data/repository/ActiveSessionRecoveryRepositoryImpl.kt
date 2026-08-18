@@ -11,19 +11,33 @@ import co.edu.unicauca.teachlog.domain.model.SessionState
 import co.edu.unicauca.teachlog.domain.repository.ActiveSessionRecoveryRepository
 import java.io.IOException
 import java.time.Instant
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import retrofit2.HttpException
 
 class ActiveSessionRecoveryRepositoryImpl(
     private val database: TeachLogDatabase,
     private val api: ActivitySessionsApi,
 ) : ActiveSessionRecoveryRepository {
+    private val json = Json { ignoreUnknownKeys = true }
+
     override suspend fun canStartNewSession(teacherId: String): Boolean {
         if (database.sessionDao().getActiveSession(teacherId) != null) return false
 
-        val remote = try {
+        val response = try {
             api.getActiveSession()
         } catch (_: IOException) {
             return true
-        } ?: return true
+        } catch (error: HttpException) {
+            if (error.code() == HTTP_NOT_FOUND) return true
+            throw error
+        }
+        if (response.code() == HTTP_NOT_FOUND) return true
+        if (!response.isSuccessful) throw HttpException(response)
+        val body = response.body() ?: return true
+        if (body == JsonNull) return true
+        val remote = json.decodeFromJsonElement<ActivitySessionDetailDto>(body)
 
         require(remote.teacher_id == teacherId) { "Active session belongs to another teacher" }
         import(remote)
@@ -85,5 +99,9 @@ class ActiveSessionRecoveryRepositoryImpl(
             pauses += SessionPauseEntity(remote.id, it, endedAtEpochMillis = null)
         }
         return pauses
+    }
+
+    private companion object {
+        const val HTTP_NOT_FOUND = 404
     }
 }
