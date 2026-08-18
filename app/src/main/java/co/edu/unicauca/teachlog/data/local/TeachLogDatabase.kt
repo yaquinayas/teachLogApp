@@ -6,12 +6,15 @@ import co.edu.unicauca.teachlog.data.local.dao.DeviceStateDao
 import co.edu.unicauca.teachlog.data.local.dao.ActivityDefinitionDao
 import co.edu.unicauca.teachlog.data.local.dao.PendingEventDao
 import co.edu.unicauca.teachlog.data.local.dao.SessionDao
+import co.edu.unicauca.teachlog.data.local.dao.SessionEditDraftDao
 import co.edu.unicauca.teachlog.data.local.entity.ActivitySegmentEntity
 import co.edu.unicauca.teachlog.data.local.entity.ActivityDefinitionEntity
 import co.edu.unicauca.teachlog.data.local.entity.DeviceStateEntity
 import co.edu.unicauca.teachlog.data.local.entity.PendingEventEntity
 import co.edu.unicauca.teachlog.data.local.entity.SessionEntity
 import co.edu.unicauca.teachlog.data.local.entity.SessionPauseEntity
+import co.edu.unicauca.teachlog.data.local.entity.SessionEditDraftEntity
+import co.edu.unicauca.teachlog.data.local.entity.DraftActivityPeriodEntity
 
 @Database(
     entities = [
@@ -21,8 +24,10 @@ import co.edu.unicauca.teachlog.data.local.entity.SessionPauseEntity
         PendingEventEntity::class,
         DeviceStateEntity::class,
         ActivityDefinitionEntity::class,
+        SessionEditDraftEntity::class,
+        DraftActivityPeriodEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class TeachLogDatabase : RoomDatabase() {
@@ -30,4 +35,5 @@ abstract class TeachLogDatabase : RoomDatabase() {
     abstract fun pendingEventDao(): PendingEventDao
     abstract fun deviceStateDao(): DeviceStateDao
     abstract fun activityDefinitionDao(): ActivityDefinitionDao
+    abstract fun sessionEditDraftDao(): SessionEditDraftDao
 }

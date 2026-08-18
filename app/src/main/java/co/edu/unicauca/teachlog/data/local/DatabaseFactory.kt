@@ -11,7 +11,7 @@ object DatabaseFactory {
             context.applicationContext,
             TeachLogDatabase::class.java,
             DATABASE_NAME,
-        ).addMigrations(MIGRATION_1_2).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
 
     private const val DATABASE_NAME = "teachlog.db"
 
@@ -31,6 +31,45 @@ object DatabaseFactory {
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_activity_definitions_teacherId_lastUsedAtEpochMillis` " +
                     "ON `activity_definitions` (`teacherId`, `lastUsedAtEpochMillis`)"
+            )
+        }
+    }
+
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `pending_events` ADD COLUMN `batchId` TEXT")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pending_events_batchId` " +
+                    "ON `pending_events` (`batchId`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `session_edit_drafts` (" +
+                    "`sessionId` TEXT NOT NULL, `teacherId` TEXT NOT NULL, " +
+                    "`startedAtEpochMillis` INTEGER NOT NULL, `endedAtEpochMillis` INTEGER NOT NULL, " +
+                    "`status` TEXT NOT NULL, `batchId` TEXT, `lastError` TEXT, " +
+                    "`updatedAtEpochMillis` INTEGER NOT NULL, PRIMARY KEY(`sessionId`), " +
+                    "FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_session_edit_drafts_teacherId` " +
+                    "ON `session_edit_drafts` (`teacherId`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_session_edit_drafts_batchId` " +
+                    "ON `session_edit_drafts` (`batchId`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `draft_activity_periods` (" +
+                    "`id` TEXT NOT NULL, `sessionId` TEXT NOT NULL, " +
+                    "`activityDefinitionId` TEXT, `activityName` TEXT, " +
+                    "`startedAtEpochMillis` INTEGER NOT NULL, `endedAtEpochMillis` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`), FOREIGN KEY(`sessionId`) REFERENCES " +
+                    "`session_edit_drafts`(`sessionId`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_draft_activity_periods_sessionId` " +
+                    "ON `draft_activity_periods` (`sessionId`)"
             )
         }
     }

@@ -19,6 +19,24 @@ interface PendingEventDao {
     )
     suspend fun getPendingBatch(teacherId: String, limit: Int): List<PendingEventEntity>
 
+    @Query(
+        "SELECT * FROM pending_events WHERE teacherId = :teacherId AND syncState = 'PENDING' " +
+            "ORDER BY occurredAtEpochMillis, sequenceNumber LIMIT 1"
+    )
+    suspend fun getFirstPending(teacherId: String): PendingEventEntity?
+
+    @Query(
+        "SELECT * FROM pending_events WHERE teacherId = :teacherId AND syncState = 'PENDING' " +
+            "AND batchId IS NULL ORDER BY occurredAtEpochMillis, sequenceNumber LIMIT :limit"
+    )
+    suspend fun getUngroupedPendingBatch(teacherId: String, limit: Int): List<PendingEventEntity>
+
+    @Query(
+        "SELECT * FROM pending_events WHERE teacherId = :teacherId AND syncState = 'PENDING' " +
+            "AND batchId = :batchId ORDER BY occurredAtEpochMillis, sequenceNumber"
+    )
+    suspend fun getPendingBatchById(teacherId: String, batchId: String): List<PendingEventEntity>
+
     @Query("SELECT syncState FROM pending_events WHERE sessionId = :sessionId")
     fun observeSyncStates(sessionId: String): Flow<List<String>>
 

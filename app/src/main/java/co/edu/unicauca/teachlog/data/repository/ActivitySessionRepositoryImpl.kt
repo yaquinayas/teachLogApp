@@ -347,6 +347,7 @@ class ActivitySessionRepositoryImpl(
         occurredAtEpochMillis = occurredAt.toEpochMilli(),
         eventType = payloadCodec.eventType(event),
         payloadJson = payloadCodec.encode(event),
+        batchId = null,
         syncState = EventSyncState.PENDING.name,
         attemptCount = 0,
         lastAttemptAtEpochMillis = null,

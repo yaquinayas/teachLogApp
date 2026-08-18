@@ -19,6 +19,7 @@ import androidx.room.PrimaryKey
         Index("sessionId"),
         Index(value = ["teacherId", "syncState", "sequenceNumber"]),
         Index(value = ["deviceId", "sequenceNumber"], unique = true),
+        Index("batchId"),
     ],
 )
 data class PendingEventEntity(
@@ -30,6 +31,7 @@ data class PendingEventEntity(
     val occurredAtEpochMillis: Long,
     val eventType: String,
     val payloadJson: String,
+    val batchId: String?,
     val syncState: String,
     val attemptCount: Int,
     val lastAttemptAtEpochMillis: Long?,

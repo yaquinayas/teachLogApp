@@ -380,11 +380,13 @@ Trabajo:
    quedan excluidas.
 3. ✅ Decisión tomada, pendiente de completar implementación: modelo de borrador
    reutilizable con división, asignación, reasignación y modificación de horarios.
-   Las operaciones y validaciones de dominio están implementadas; faltan Room y UI.
+   Las operaciones, validaciones y persistencia Room están implementadas; falta UI.
 4. ✅ Validar que inicio sea anterior a fin para sesión, periodos y pausas.
 5. ✅ Validar que los periodos y pausas pertenezcan al rango de la sesión.
 6. ✅ Validar que los periodos no se solapen entre sí ni invadan pausas.
-7. Generar ActivityEdited, ActivityDeleted y SessionEdited según las operaciones realizadas.
+7. ✅ Generar ActivityEdited, ActivityDeleted y SessionEdited según las diferencias
+   entre sesión confirmada y borrador, reservando secuencias y batchId en una sola
+   transacción Room. El lote no se mezcla ni divide durante la sincronización.
 8. Reutilizar el selector de actividades de la fase 4.
 9. ✅ Derivar el estado UNCLASSIFIED, PARTIALLY_CLASSIFIED o CLASSIFIED sin
    persistirlo y bloquear el envío mientras no sea CLASSIFIED.
@@ -406,8 +408,9 @@ Elementos por definir:
   y fija segundos en 00 cuando el usuario modifica un límite.
 
 Criterio de cierre:
-- Una sesión puede guardarse sin clasificación completa.
-- Dividir y reasignar periodos conserva las invariantes temporales.
+- ✅ Una sesión y su borrador pueden conservarse sin clasificación completa, pero
+  no se prepara el envío hasta clasificar todo el tiempo activo.
+- ✅ Dividir y reasignar periodos conserva las invariantes temporales.
 - El mismo editor queda preparado para resumen, registro pasado, historial y recuperación.
 
 FASE 6 — Registro de actividad pasada y conflictos

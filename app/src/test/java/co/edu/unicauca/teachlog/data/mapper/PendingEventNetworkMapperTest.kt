@@ -17,6 +17,7 @@ class PendingEventNetworkMapperTest {
             occurredAtEpochMillis = 1_787_491_800_000,
             eventType = "ActivityStarted",
             payloadJson = """{"segment_id":"segment-1","activity_definition_id":"activity-1"}""",
+            batchId = null,
             syncState = "PENDING",
             attemptCount = 0,
             lastAttemptAtEpochMillis = null,
