@@ -21,6 +21,12 @@ interface SessionDao {
     @Upsert
     suspend fun upsertPause(pause: SessionPauseEntity)
 
+    @Query("DELETE FROM activity_segments WHERE sessionId = :sessionId")
+    suspend fun deleteSegments(sessionId: String)
+
+    @Query("DELETE FROM session_pauses WHERE sessionId = :sessionId")
+    suspend fun deletePauses(sessionId: String)
+
     @Transaction
     @Query("SELECT * FROM sessions WHERE id = :sessionId")
     suspend fun getSession(sessionId: String): SessionWithDetails?

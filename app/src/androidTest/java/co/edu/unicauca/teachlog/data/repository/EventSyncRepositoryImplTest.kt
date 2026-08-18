@@ -18,6 +18,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import retrofit2.HttpException
+import retrofit2.Response
 
 @RunWith(AndroidJUnit4::class)
 class EventSyncRepositoryImplTest {
@@ -68,6 +72,27 @@ class EventSyncRepositoryImplTest {
         val pending = database.pendingEventDao().getPendingBatch(TEACHER_ID, 50)
         assertEquals(2, pending.size)
         assertEquals(listOf("PENDING", "PENDING"), pending.map { it.syncState })
+    }
+
+    @Test
+    fun forbiddenResponseMarksSentBatchAsError() = runBlocking {
+        createTwoPendingEvents()
+        val eventIds = database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).map { it.id }
+        val api = FakeTrackingEventsApi {
+            throw HttpException(
+                Response.error<Any>(
+                    403,
+                    "{}".toResponseBody("application/json".toMediaType()),
+                )
+            )
+        }
+
+        val result = EventSyncRepositoryImpl(database, api).syncNextBatch(TEACHER_ID)
+        val original = database.pendingEventDao().getByIds(eventIds)
+
+        assertEquals(2, result.errorCount)
+        assertEquals(0, database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).size)
+        assertEquals(listOf("ERROR", "ERROR"), original.map { it.syncState })
     }
 
     private suspend fun createTwoPendingEvents() {

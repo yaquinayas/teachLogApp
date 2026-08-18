@@ -268,6 +268,7 @@ Elementos por definir:
 - ✅ Decisión tomada: sincronización única con cualquier red disponible, al
   completar una sesión, al recuperar conectividad y aproximadamente cada 15
   minutos mientras haya pendientes; lotes máximos de 50 y backoff exponencial.
+  Implementado mediante WorkManager con restricción de red.
 - ✅ Decisión tomada: ante 401 se ejecuta un único refresh y se reintenta el
   batch una vez; si falla, la outbox se conserva y se solicita autenticación.
   Un 403 es no recuperable automáticamente y pasa a ERROR. Solo accepted e
@@ -299,11 +300,15 @@ Trabajo:
 2. ✅ Exigir la selección de una actividad activa del catálogo antes de iniciar.
 3. ✅ Generar `SessionStarted` como primer evento cronológico y `ActivityStarted`
    inmediatamente después con la actividad seleccionada.
-4. Implementar Home con sesión activa, hora de inicio, actividad actual y cronómetro derivado de timestamps.
-5. Implementar SessionPaused.
-6. Implementar SessionResumed con la misma actividad o sin actividad según las reglas del backend.
-7. Implementar finalización hacia una pantalla de resumen, sin diálogo previo.
-8. Mantener visibles de forma discreta los estados de sincronización.
+4. ✅ Implementar Home con sesión activa, hora de inicio, actividad actual y
+   cronómetro derivado de timestamps y periodos activos.
+5. ✅ Implementar SessionPaused persistido localmente antes de actualizar la UI.
+6. ✅ Implementar SessionResumed con la misma actividad o con otra seleccionada;
+   la misma actividad se envía como nula para que backend reutilice la anterior.
+7. ✅ Implementar finalización persistida hacia un resumen básico, sin diálogo
+   previo. El editor completo corresponde a la Fase 5.
+8. ✅ Mantener visibles de forma discreta los estados Pendiente de sincronizar,
+   Sincronizado y Requiere revisión.
 
 Elementos por definir:
 - ✅ Decisión tomada: al finalizar se persiste primero `SessionCompleted`. Después
@@ -314,15 +319,18 @@ Elementos por definir:
 - ✅ Decisión tomada: antes de crear una sesión se comprueba primero una sesión
   activa local. Con red también se consulta `GET /activity-sessions/active`; si
   existe, se recupera y no se crea otra. Sin red se permite iniciar tras la
-  validación local y se reconcilia al recuperar conectividad.
-- ⚠️ Decisión pendiente antes de implementar: textos y representación visual
-  definitiva de STARTED, PAUSED y errores offline.
+  validación local y se reconcilia al recuperar conectividad. Implementado con
+  importación del estado, segmentos y pausas sin generar eventos duplicados.
+- ✅ Decisión tomada: STARTED se muestra como “Sesión en curso”, PAUSED como
+  “Sesión pausada”; offline informa que el registro queda en el dispositivo y
+  la sincronización usa Pendiente de sincronizar, Sincronizado o Requiere revisión.
 
 Criterio de cierre:
-- La sesión continúa correctamente al suspender o recrear la UI.
-- El cronómetro se reconstruye desde timestamps y pausas.
-- No se envía información al backend cada segundo.
-- El flujo funciona sin conexión y sincroniza al recuperarla.
+- ✅ La sesión continúa correctamente al recrear la UI porque se observa desde Room.
+- ✅ El cronómetro se reconstruye desde timestamps y periodos activos, excluyendo pausas.
+- ✅ No se envía información al backend cada segundo.
+- ✅ El flujo funciona sin conexión y sincroniza al recuperarla mediante trabajo
+  único persistente y trabajo periódico cada 15 minutos con red disponible.
 
 FASE 4 — Catálogo y selector reutilizable de actividades
 
@@ -339,7 +347,7 @@ Trabajo:
 4. ✅ Generar ActivityStarted al iniciar con la actividad seleccionada. El cambio
    de actividad se conectará con la reanudación.
 5. ✅ Generar un segment_id nuevo al iniciar y conservarlo en almacenamiento y evento.
-6. Al reanudar, continuar con la actividad anterior o seleccionar otra.
+6. ✅ Al reanudar, continuar con la actividad anterior o seleccionar otra.
 
 Dependencias:
 - GET /activity-definitions y GET /activity-definitions/{id}, ya documentados.

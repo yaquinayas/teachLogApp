@@ -2,6 +2,7 @@ package co.edu.unicauca.teachlog.presentation.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import co.edu.unicauca.teachlog.domain.model.SessionState
 import co.edu.unicauca.teachlog.presentation.activityselector.ActivitySelectorSheet
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun HomeScreen(
@@ -37,6 +41,22 @@ fun HomeScreen(
     ) {
         when {
             state.isInitializing -> CircularProgressIndicator()
+            state.completedSession != null -> {
+                val session = requireNotNull(state.completedSession)
+                Text("Resumen de la sesión", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(16.dp))
+                Text("Inicio: ${formatTime(session.startedAt)}")
+                Text("Fin: ${session.endedAt?.let(::formatTime).orEmpty()}")
+                Text("Duración: ${formatDuration(activeDurationSeconds(session, session.endedAt ?: session.startedAt))}")
+                Spacer(Modifier.height(12.dp))
+                session.segments.forEach { segment ->
+                    Text("${segment.activity.name ?: "Actividad"}: ${formatDuration(activeDurationSeconds(session.copy(segments = listOf(segment)), session.endedAt ?: segment.startedAt))}")
+                }
+                Spacer(Modifier.height(20.dp))
+                Button(onClick = viewModel::closeSummary, modifier = Modifier.fillMaxWidth()) {
+                    Text("Guardar sesión")
+                }
+            }
             state.activeSession != null -> {
                 val session = requireNotNull(state.activeSession)
                 Text(
@@ -45,16 +65,53 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(session.segments.lastOrNull()?.activity?.name ?: "Actividad")
-                Text("Inicio: ${session.startedAt}")
+                Text("Inicio: ${formatTime(session.startedAt)}")
+                Text(
+                    formatDuration(
+                        activeDurationSeconds(session, Instant.ofEpochMilli(state.nowEpochMillis))
+                    ),
+                    style = MaterialTheme.typography.displaySmall,
+                )
+                state.syncDisplayState?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(syncLabel(it), style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(20.dp))
+                if (session.state == SessionState.PAUSED) {
+                    Button(
+                        onClick = viewModel::resumeSameActivity,
+                        enabled = !state.isApplyingSessionAction,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Continuar con la misma actividad") }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = viewModel::openActivitySelectorForResume,
+                        enabled = !state.isApplyingSessionAction,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Continuar con otra actividad") }
+                } else {
+                    Button(
+                        onClick = viewModel::pauseSession,
+                        enabled = !state.isApplyingSessionAction,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Pausar") }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = viewModel::completeSession,
+                    enabled = !state.isApplyingSessionAction,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Finalizar") }
             }
             else -> {
                 Text("Registro de actividades", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(24.dp))
                 Button(
                     onClick = viewModel::openActivitySelector,
+                    enabled = !state.isCheckingActiveSession,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Iniciar sesión")
+                    Text(if (state.isCheckingActiveSession) "Verificando…" else "Iniciar sesión")
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
@@ -79,7 +136,18 @@ fun HomeScreen(
             onSearchChange = viewModel::updateSearch,
             onSelect = viewModel::selectActivity,
             onLoadMore = viewModel::loadMore,
-            onConfirm = viewModel::startSession,
+            onConfirm = viewModel::confirmActivitySelection,
         )
     }
+}
+
+private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+private fun formatTime(instant: Instant): String =
+    timeFormatter.format(instant.atZone(ZoneId.systemDefault()))
+
+private fun syncLabel(state: SyncDisplayState): String = when (state) {
+    SyncDisplayState.PENDING -> "Pendiente de sincronizar"
+    SyncDisplayState.SYNCED -> "Sincronizado"
+    SyncDisplayState.ERROR -> "Requiere revisión"
 }

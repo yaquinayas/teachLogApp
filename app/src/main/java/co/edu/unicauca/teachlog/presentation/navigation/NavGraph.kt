@@ -16,7 +16,10 @@ import co.edu.unicauca.teachlog.core.network.ServiceFactory
 import co.edu.unicauca.teachlog.data.repository.FormsRepositoryImpl
 import co.edu.unicauca.teachlog.data.local.DatabaseFactory
 import co.edu.unicauca.teachlog.data.repository.ActivityDefinitionRepositoryImpl
+import co.edu.unicauca.teachlog.data.repository.ActiveSessionRecoveryRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.ActivitySessionRepositoryImpl
+import co.edu.unicauca.teachlog.data.repository.EventSyncRepositoryImpl
+import co.edu.unicauca.teachlog.data.sync.WorkManagerEventSyncScheduler
 import co.edu.unicauca.teachlog.data.repository.OnboardingRepositoryImpl
 import co.edu.unicauca.teachlog.domain.usecase.CompleteOnboardingUseCase
 import co.edu.unicauca.teachlog.domain.usecase.GetTodayFormUseCase
@@ -137,6 +140,16 @@ fun AppNavGraph(viewModel: LoginViewModel){
                         api = ServiceFactory.provideActivityDefinitionsApi(),
                     ),
                     sessionRepository = ActivitySessionRepositoryImpl(database),
+                    activeSessionRecoveryRepository = ActiveSessionRecoveryRepositoryImpl(
+                        database = database,
+                        api = ServiceFactory.provideActivitySessionsApi(),
+                    ),
+                    eventSyncRepository = EventSyncRepositoryImpl(
+                        database = database,
+                        api = ServiceFactory.provideTrackingEventsApi(),
+                    ),
+                    eventSyncScheduler = WorkManagerEventSyncScheduler(context),
+                    observeEventSyncStates = database.pendingEventDao()::observeSyncStates,
                     teacherIdProvider = {
                         tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
                     },

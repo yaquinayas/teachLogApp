@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import co.edu.unicauca.teachlog.data.local.entity.PendingEventEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PendingEventDao {
@@ -17,6 +18,9 @@ interface PendingEventDao {
             "ORDER BY occurredAtEpochMillis, sequenceNumber LIMIT :limit"
     )
     suspend fun getPendingBatch(teacherId: String, limit: Int): List<PendingEventEntity>
+
+    @Query("SELECT syncState FROM pending_events WHERE sessionId = :sessionId")
+    fun observeSyncStates(sessionId: String): Flow<List<String>>
 
     @Query("SELECT * FROM pending_events WHERE id IN (:ids)")
     suspend fun getByIds(ids: List<String>): List<PendingEventEntity>
@@ -32,6 +36,12 @@ interface PendingEventDao {
             "WHERE id = :id"
     )
     suspend fun markError(id: String, reason: String)
+
+    @Query(
+        "UPDATE pending_events SET syncState = 'ERROR', lastError = :reason " +
+            "WHERE id IN (:ids)"
+    )
+    suspend fun markError(ids: List<String>, reason: String)
 
     @Update
     suspend fun update(events: List<PendingEventEntity>)

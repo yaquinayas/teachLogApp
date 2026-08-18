@@ -7,6 +7,7 @@ import co.edu.unicauca.teachlog.data.remote.api.TrackingEventsApi
 import co.edu.unicauca.teachlog.data.remote.dto.EventBatchRequestDto
 import co.edu.unicauca.teachlog.domain.repository.EventSyncRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncResult
+import retrofit2.HttpException
 
 class EventSyncRepositoryImpl(
     private val database: TeachLogDatabase,
@@ -18,7 +19,21 @@ class EventSyncRepositoryImpl(
         if (pending.isEmpty()) return EventSyncResult(0, 0, 0, 0)
 
         val sentIds = pending.mapTo(linkedSetOf()) { it.id }
-        val response = api.sendBatch(EventBatchRequestDto(pending.map(mapper::map)))
+        val response = try {
+            api.sendBatch(EventBatchRequestDto(pending.map(mapper::map)))
+        } catch (error: HttpException) {
+            if (error.code() != HTTP_FORBIDDEN) throw error
+            database.pendingEventDao().markError(
+                ids = pending.map { it.id },
+                reason = "Forbidden",
+            )
+            return EventSyncResult(
+                sentCount = pending.size,
+                syncedCount = 0,
+                errorCount = pending.size,
+                pendingCount = 0,
+            )
+        }
         val syncedIds = (response.accepted + response.ignored)
             .filterTo(linkedSetOf()) { it in sentIds }
         val rejected = response.rejected
@@ -44,5 +59,6 @@ class EventSyncRepositoryImpl(
 
     private companion object {
         const val MAX_BATCH_SIZE = 50
+        const val HTTP_FORBIDDEN = 403
     }
 }
