@@ -32,4 +32,12 @@ interface SessionDao {
             "ORDER BY startedAtEpochMillis DESC LIMIT 1"
     )
     fun observeActiveSession(teacherId: String): Flow<SessionWithDetails?>
+
+    @Transaction
+    @Query(
+        "SELECT * FROM sessions " +
+            "WHERE teacherId = :teacherId AND state IN ('STARTED', 'PAUSED') " +
+            "ORDER BY startedAtEpochMillis DESC LIMIT 1"
+    )
+    suspend fun getActiveSession(teacherId: String): SessionWithDetails?
 }

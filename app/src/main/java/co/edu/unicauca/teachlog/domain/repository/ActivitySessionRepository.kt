@@ -4,8 +4,11 @@ import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.ActivitySession
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
 
 interface ActivitySessionRepository {
+    fun observeActiveSession(teacherId: String): Flow<ActivitySession?>
+
     suspend fun startLiveSession(
         teacherId: String,
         activity: ActivityReference,

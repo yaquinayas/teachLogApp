@@ -149,4 +149,26 @@ class ActivitySessionRepositoryImplTest {
         assertEquals("SessionCancelled", events.last().eventType)
         assertEquals(4L, events.last().sequenceNumber)
     }
+
+    @Test
+    fun secondActiveSessionForSameTeacherIsRejectedWithoutNewEvents() = runBlocking {
+        val repository = ActivitySessionRepositoryImpl(database)
+        repository.startLiveSession(
+            "teacher-1",
+            ActivityReference(UUID.randomUUID(), "Planeación"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+
+        val result = runCatching {
+            repository.startLiveSession(
+                "teacher-1",
+                ActivityReference(UUID.randomUUID(), "Evaluación"),
+                Instant.parse("2026-08-17T14:00:00Z"),
+            )
+        }
+
+        assertEquals(true, result.isFailure)
+        assertEquals(2, database.pendingEventDao().getPendingBatch("teacher-1", 50).size)
+        assertEquals(3L, database.deviceStateDao().get()?.nextSequenceNumber)
+    }
 }

@@ -28,7 +28,7 @@ private enum class MainDestination(
 }
 
 @Composable
-fun MainScreen() {
+fun MainScreen(homeViewModel: co.edu.unicauca.teachlog.presentation.home.HomeViewModel) {
     var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
 
     Scaffold(
@@ -49,7 +49,7 @@ fun MainScreen() {
             when (selectedRoute) {
                 Routes.HISTORY -> HistoryScreen()
                 Routes.PROFILE -> ProfileScreen()
-                else -> HomeScreen()
+                else -> HomeScreen(homeViewModel)
             }
         }
     }

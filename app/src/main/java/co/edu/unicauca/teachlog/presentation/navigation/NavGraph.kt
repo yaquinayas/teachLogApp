@@ -14,6 +14,9 @@ import co.edu.unicauca.teachlog.core.datastore.OnboardingDataStore
 import co.edu.unicauca.teachlog.core.datastore.TokenDataStore
 import co.edu.unicauca.teachlog.core.network.ServiceFactory
 import co.edu.unicauca.teachlog.data.repository.FormsRepositoryImpl
+import co.edu.unicauca.teachlog.data.local.DatabaseFactory
+import co.edu.unicauca.teachlog.data.repository.ActivityDefinitionRepositoryImpl
+import co.edu.unicauca.teachlog.data.repository.ActivitySessionRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.OnboardingRepositoryImpl
 import co.edu.unicauca.teachlog.domain.usecase.CompleteOnboardingUseCase
 import co.edu.unicauca.teachlog.domain.usecase.GetTodayFormUseCase
@@ -25,6 +28,7 @@ import co.edu.unicauca.teachlog.presentation.auth.login.LoginViewModel
 import co.edu.unicauca.teachlog.presentation.forms.FormScreen
 import co.edu.unicauca.teachlog.presentation.forms.FormViewModel
 import co.edu.unicauca.teachlog.presentation.main.MainScreen
+import co.edu.unicauca.teachlog.presentation.home.HomeViewModel
 import co.edu.unicauca.teachlog.presentation.splash.SplashViewModel
 import co.edu.unicauca.teachlog.presentation.splash.SplashScreen
 import co.edu.unicauca.teachlog.presentation.splash.SplashState
@@ -51,6 +55,7 @@ fun AppNavGraph(viewModel: LoginViewModel){
     val splashViewModel = remember {
         SplashViewModel(tokenStore, getOnboardingStatus)
     }
+    val database = remember { DatabaseFactory.create(context) }
     NavHost(
         navController = navController,
         startDestination = Routes.SPLASH
@@ -125,7 +130,19 @@ fun AppNavGraph(viewModel: LoginViewModel){
         }
 
         composable(Routes.HOME){
-            MainScreen()
+            val homeViewModel = remember {
+                HomeViewModel(
+                    activityRepository = ActivityDefinitionRepositoryImpl(
+                        database = database,
+                        api = ServiceFactory.provideActivityDefinitionsApi(),
+                    ),
+                    sessionRepository = ActivitySessionRepositoryImpl(database),
+                    teacherIdProvider = {
+                        tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
+                    },
+                )
+            }
+            MainScreen(homeViewModel)
         }
     }
 }

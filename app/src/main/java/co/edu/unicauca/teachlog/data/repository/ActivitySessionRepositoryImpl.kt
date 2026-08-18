@@ -20,17 +20,25 @@ import co.edu.unicauca.teachlog.domain.model.SessionPause
 import co.edu.unicauca.teachlog.domain.repository.ActivitySessionRepository
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class ActivitySessionRepositoryImpl(
     private val database: TeachLogDatabase,
     private val payloadCodec: EventPayloadCodec = EventPayloadCodec(),
     private val uuidFactory: () -> UUID = UUID::randomUUID,
 ) : ActivitySessionRepository {
+    override fun observeActiveSession(teacherId: String): Flow<ActivitySession?> =
+        database.sessionDao().observeActiveSession(teacherId).map { it?.toDomain() }
+
     override suspend fun startLiveSession(
         teacherId: String,
         activity: ActivityReference,
         startedAt: Instant,
     ): ActivitySession = database.withTransaction {
+        require(database.sessionDao().getActiveSession(teacherId) == null) {
+            "An active session already exists"
+        }
         val deviceState = getOrCreateDeviceState()
         val sessionId = uuidFactory()
         val segmentId = uuidFactory()

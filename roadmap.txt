@@ -293,9 +293,11 @@ Permitir iniciar, visualizar, pausar, reanudar y finalizar una sesión con una
 actividad inicial obligatoria.
 
 Trabajo:
-1. Implementar Home sin sesión con acción principal “Iniciar sesión” y secundaria “Registrar actividad pasada”.
-2. Exigir la selección de una actividad antes de iniciar.
-3. Generar `SessionStarted` como primer evento cronológico y `ActivityStarted`
+1. ✅ Implementar Home sin sesión con acción principal “Iniciar sesión” y
+   secundaria “Registrar actividad pasada”. El flujo retrospectivo se conectará
+   en su fase específica.
+2. ✅ Exigir la selección de una actividad activa del catálogo antes de iniciar.
+3. ✅ Generar `SessionStarted` como primer evento cronológico y `ActivityStarted`
    inmediatamente después con la actividad seleccionada.
 4. Implementar Home con sesión activa, hora de inicio, actividad actual y cronómetro derivado de timestamps.
 5. Implementar SessionPaused.
@@ -330,10 +332,13 @@ Permitir seleccionar y cambiar actividades con baja fricción.
 Trabajo:
 1. ✅ Integrar el catálogo oficial de actividades mediante API, caché Room por
    docente, paginación y fallback offline.
-2. Crear un selector reutilizable con búsqueda, recientes y listado completo.
-3. Abrirlo desde inicio, sesión activa, sesión pausada y posteriormente desde el editor temporal.
-4. Generar ActivityStarted al iniciar o cambiar la actividad activa.
-5. Generar un segment_id nuevo cuando corresponda.
+2. ✅ Crear un selector reutilizable con búsqueda, recientes, listado completo,
+   debounce de 300 ms y carga incremental.
+3. ⬜ Abrirlo desde inicio, sesión activa, sesión pausada y posteriormente desde
+   el editor temporal. Ya está conectado desde el inicio; faltan los demás flujos.
+4. ✅ Generar ActivityStarted al iniciar con la actividad seleccionada. El cambio
+   de actividad se conectará con la reanudación.
+5. ✅ Generar un segment_id nuevo al iniciar y conservarlo en almacenamiento y evento.
 6. Al reanudar, continuar con la actividad anterior o seleccionar otra.
 
 Dependencias:
