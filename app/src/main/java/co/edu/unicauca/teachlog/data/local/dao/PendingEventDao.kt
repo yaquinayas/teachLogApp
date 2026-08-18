@@ -49,6 +49,15 @@ interface PendingEventDao {
     )
     suspend fun hasProtectedChanges(sessionId: String): Boolean
 
+    @Query(
+        "SELECT COUNT(*) > 0 FROM pending_events WHERE sessionId = :sessionId " +
+            "AND syncState = 'SYNCED'"
+    )
+    suspend fun hasSyncedEvents(sessionId: String): Boolean
+
+    @Query("DELETE FROM pending_events WHERE sessionId = :sessionId")
+    suspend fun deleteBySession(sessionId: String)
+
     @Query("SELECT * FROM pending_events WHERE id IN (:ids)")
     suspend fun getByIds(ids: List<String>): List<PendingEventEntity>
 

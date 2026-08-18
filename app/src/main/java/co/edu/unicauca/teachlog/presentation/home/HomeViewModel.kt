@@ -12,6 +12,7 @@ import co.edu.unicauca.teachlog.domain.repository.ActiveSessionRecoveryRepositor
 import co.edu.unicauca.teachlog.domain.repository.EventSyncRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
 import co.edu.unicauca.teachlog.domain.repository.SessionEditDraftRepository
+import co.edu.unicauca.teachlog.domain.repository.SessionDiscardResult
 import java.time.Clock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -201,6 +202,31 @@ class HomeViewModel(
                     openEditor()
                 }
                 .onFailure { showActionError("La hora de finalización no es válida.") }
+        }
+    }
+
+    fun discardRecoveredSession() {
+        val teacher = teacherId ?: return
+        val session = _state.value.activeSession ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(isApplyingSessionAction = true, message = null) }
+            runCatching {
+                sessionRepository.discardActiveSession(teacher, session.id, clock.instant())
+            }.onSuccess { result ->
+                if (result == SessionDiscardResult.CANCELLATION_PENDING) {
+                    eventSyncScheduler.schedulePendingSync(teacher)
+                }
+                _state.update {
+                    it.copy(
+                        isApplyingSessionAction = false,
+                        isRecoveryRequired = false,
+                        acknowledgedRecoverySessionId = null,
+                        message = if (result == SessionDiscardResult.CANCELLATION_PENDING) {
+                            "Cancelación pendiente de sincronizar."
+                        } else null,
+                    )
+                }
+            }.onFailure { showActionError("No fue posible descartar la sesión.") }
         }
     }
 

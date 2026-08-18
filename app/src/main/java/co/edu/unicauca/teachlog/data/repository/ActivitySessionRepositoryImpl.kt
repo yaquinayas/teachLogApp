@@ -18,6 +18,7 @@ import co.edu.unicauca.teachlog.domain.model.EventSyncState
 import co.edu.unicauca.teachlog.domain.model.SessionState
 import co.edu.unicauca.teachlog.domain.model.SessionPause
 import co.edu.unicauca.teachlog.domain.repository.ActivitySessionRepository
+import co.edu.unicauca.teachlog.domain.repository.SessionDiscardResult
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -220,6 +221,34 @@ class ActivitySessionRepositoryImpl(
         targetState = SessionState.CANCELLED,
         event = ActivityEvent.SessionCancelled(reason),
     )
+
+    override suspend fun discardActiveSession(
+        teacherId: String,
+        sessionId: UUID,
+        occurredAt: Instant,
+    ): SessionDiscardResult = database.withTransaction {
+        val details = requireOwnedSession(teacherId, sessionId)
+        require(details.session.state in setOf(SessionState.STARTED.name, SessionState.PAUSED.name)) {
+            "Only an active session can be discarded"
+        }
+        val wasSynchronized = details.session.version != null ||
+            database.pendingEventDao().hasSyncedEvents(sessionId.toString())
+        if (wasSynchronized) {
+            cancelSession(
+                teacherId = teacherId,
+                sessionId = sessionId,
+                occurredAt = occurredAt,
+                reason = "Descartada durante recuperación",
+            )
+            SessionDiscardResult.CANCELLATION_PENDING
+        } else {
+            database.pendingEventDao().deleteBySession(sessionId.toString())
+            check(database.sessionDao().deleteOwnedSession(sessionId.toString(), teacherId) == 1) {
+                "Active session was not deleted"
+            }
+            SessionDiscardResult.DELETED_LOCAL
+        }
+    }
 
     private suspend fun finishSession(
         teacherId: String,

@@ -27,6 +27,9 @@ interface SessionDao {
     @Query("DELETE FROM session_pauses WHERE sessionId = :sessionId")
     suspend fun deletePauses(sessionId: String)
 
+    @Query("DELETE FROM sessions WHERE id = :sessionId AND teacherId = :teacherId")
+    suspend fun deleteOwnedSession(sessionId: String, teacherId: String): Int
+
     @Transaction
     @Query("SELECT * FROM sessions WHERE id = :sessionId")
     suspend fun getSession(sessionId: String): SessionWithDetails?

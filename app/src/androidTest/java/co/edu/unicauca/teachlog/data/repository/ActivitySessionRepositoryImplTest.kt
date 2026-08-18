@@ -5,12 +5,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import co.edu.unicauca.teachlog.data.local.TeachLogDatabase
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
+import co.edu.unicauca.teachlog.domain.repository.SessionDiscardResult
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -148,6 +151,49 @@ class ActivitySessionRepositoryImplTest {
         assertNotNull(cancelled.pauses.single().endedAt)
         assertEquals("SessionCancelled", events.last().eventType)
         assertEquals(4L, events.last().sequenceNumber)
+    }
+
+    @Test
+    fun discardNeverSyncedSessionDeletesLocalGraphAndOutbox() = runBlocking {
+        val repository = ActivitySessionRepositoryImpl(database)
+        val session = repository.startLiveSession(
+            "teacher-1",
+            ActivityReference(UUID.randomUUID(), "Planeación"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+
+        val result = repository.discardActiveSession(
+            "teacher-1",
+            session.id,
+            Instant.parse("2026-08-17T14:00:00Z"),
+        )
+
+        assertEquals(SessionDiscardResult.DELETED_LOCAL, result)
+        assertNull(database.sessionDao().getSession(session.id.toString()))
+        assertTrue(database.pendingEventDao().getSyncStates(session.id.toString()).isEmpty())
+    }
+
+    @Test
+    fun discardSyncedSessionCreatesCancellationEvent() = runBlocking {
+        val repository = ActivitySessionRepositoryImpl(database)
+        val session = repository.startLiveSession(
+            "teacher-1",
+            ActivityReference(UUID.randomUUID(), "Planeación"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+        val initialEvents = database.pendingEventDao().getPendingBatch("teacher-1", 50)
+        database.pendingEventDao().markSynced(initialEvents.map { it.id })
+
+        val result = repository.discardActiveSession(
+            "teacher-1",
+            session.id,
+            Instant.parse("2026-08-17T14:00:00Z"),
+        )
+        val pending = database.pendingEventDao().getPendingBatch("teacher-1", 50)
+
+        assertEquals(SessionDiscardResult.CANCELLATION_PENDING, result)
+        assertEquals("CANCELLED", database.sessionDao().getSession(session.id.toString())?.session?.state)
+        assertEquals(listOf("SessionCancelled"), pending.map { it.eventType })
     }
 
     @Test

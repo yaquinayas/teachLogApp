@@ -40,4 +40,12 @@ interface ActivitySessionRepository {
         occurredAt: Instant,
         reason: String?,
     ): ActivitySession
+
+    suspend fun discardActiveSession(
+        teacherId: String,
+        sessionId: UUID,
+        occurredAt: Instant,
+    ): SessionDiscardResult
 }
+
+enum class SessionDiscardResult { DELETED_LOCAL, CANCELLATION_PENDING }

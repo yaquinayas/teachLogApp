@@ -525,7 +525,9 @@ Trabajo:
    la reanudación normal; si estaba iniciada, se reconoce y continúa.
 4. ✅ Permitir finalizar indicando fecha y hora real, y abrir inmediatamente el
    editor temporal para corregir la distribución.
-5. ⬜ Incorporar descarte únicamente si la regla de dominio y el contrato backend están definidos.
+5. ✅ Incorporar descarte con confirmación. Si la sesión tiene `version` remota o
+   eventos `SYNCED`, se genera `SessionCancelled`; si nunca fue sincronizada se
+   eliminan atómicamente su outbox y sesión local, con cascada a segmentos y pausas.
 6. ⬜ Mostrar en Home la sección Pendientes solo cuando existan elementos.
 7. ⬜ Incluir sesiones sin clasificar, sin finalizar o requisitos de encuesta pendientes.
 

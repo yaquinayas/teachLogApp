@@ -49,6 +49,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var showRecoveryEndDialog by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
 
     if (state.isEditorOpen && state.editDraft != null) {
         SessionEditorScreen(
@@ -135,6 +136,12 @@ fun HomeScreen(
                     enabled = !state.isApplyingSessionAction,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Finalizar y corregir") }
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = { showDiscardDialog = true },
+                    enabled = !state.isApplyingSessionAction,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Descartar sesión") }
             }
             state.activeSession != null -> {
                 val session = requireNotNull(state.activeSession)
@@ -225,6 +232,24 @@ fun HomeScreen(
             onConfirm = { endedAt ->
                 showRecoveryEndDialog = false
                 viewModel.completeRecoveredSession(endedAt)
+            },
+        )
+    }
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text("Descartar sesión") },
+            text = {
+                Text("Esta acción eliminará el registro local si nunca fue sincronizado o enviará su cancelación al servidor.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardDialog = false
+                    viewModel.discardRecoveredSession()
+                }) { Text("Descartar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) { Text("Conservar") }
             },
         )
     }
