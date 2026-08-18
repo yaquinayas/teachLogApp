@@ -11,7 +11,7 @@ object DatabaseFactory {
             context.applicationContext,
             TeachLogDatabase::class.java,
             DATABASE_NAME,
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
 
     private const val DATABASE_NAME = "teachlog.db"
 
@@ -70,6 +70,38 @@ object DatabaseFactory {
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_draft_activity_periods_sessionId` " +
                     "ON `draft_activity_periods` (`sessionId`)"
+            )
+        }
+    }
+
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `retrospective_drafts` (" +
+                    "`id` TEXT NOT NULL, `teacherId` TEXT NOT NULL, `zoneId` TEXT NOT NULL, " +
+                    "`startedAtEpochMillis` INTEGER NOT NULL, `endedAtEpochMillis` INTEGER NOT NULL, " +
+                    "`status` TEXT NOT NULL, `batchId` TEXT, `lastError` TEXT, " +
+                    "`updatedAtEpochMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_retrospective_drafts_teacherId` " +
+                    "ON `retrospective_drafts` (`teacherId`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_retrospective_drafts_batchId` " +
+                    "ON `retrospective_drafts` (`batchId`)"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `retrospective_periods` (" +
+                    "`id` TEXT NOT NULL, `draftId` TEXT NOT NULL, " +
+                    "`activityDefinitionId` TEXT, `activityName` TEXT, " +
+                    "`startedAtEpochMillis` INTEGER NOT NULL, `endedAtEpochMillis` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`), FOREIGN KEY(`draftId`) REFERENCES " +
+                    "`retrospective_drafts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_retrospective_periods_draftId` " +
+                    "ON `retrospective_periods` (`draftId`)"
             )
         }
     }

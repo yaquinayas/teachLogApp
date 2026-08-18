@@ -422,9 +422,13 @@ Permitir registrar retrospectivamente un intervalo de trabajo.
 
 Trabajo:
 1. Implementar fecha, hora inicial, hora final, duración calculada y actividad opcional.
-2. Diferenciar capture_mode retrospectivo de captura en vivo.
+2. ✅ Diferenciar capture_mode retrospectivo de captura en vivo en el modelo y
+   contrato del borrador; la generación del evento queda para el siguiente incremento.
 3. Permitir guardar directamente o abrir el editor temporal.
-4. Permitir tiempo parcial o totalmente sin clasificar.
+4. ✅ Decisión tomada, pendiente de implementar: permitir conservar localmente
+   un borrador parcial o totalmente sin clasificar, pero no crear ni sincronizar
+   la sesión retrospectiva hasta clasificar todo el tiempo activo. El modelo,
+   validación y persistencia Room ya están implementados.
 5. Consultar periodos existentes y detectar solapamientos.
 6. Informar el periodo en conflicto y permitir revisar horarios o cancelar.
 7. No modificar automáticamente sesiones existentes.
@@ -437,12 +441,18 @@ Dependencias:
 Elementos por definir:
 - ✅ Decisión tomada: `SessionStarted` fija `capture_mode` en LIVE o RETROSPECTIVE
   y el valor no cambia durante la sesión.
-- Secuencia exacta de eventos para crear una sesión retrospectiva ya completada.
+- ✅ Decisión tomada: el batch retrospectivo contiene SessionStarted con
+  RETROSPECTIVE en el inicio, un ActivityStarted por periodo ordenado y
+  SessionCompleted en el fin. No usa ActivityEdited para la creación inicial y
+  backend acepta o rechaza el batch completo.
 - ✅ Decisión tomada: se validan primero las sesiones locales, incluidas las no
   sincronizadas. El backend es la validación definitiva para datos remotos y su
   error `409 SESSION_TIME_OVERLAP` identifica la sesión y el rango conflictivo.
   El borrador se conserva.
-- Zona horaria, cambios de fecha y selección de instantes ambiguos.
+- ✅ Decisión tomada: el borrador persiste su ZoneId y admite fechas diferentes.
+  Horas inexistentes se rechazan; para horas ambiguas el usuario selecciona uno
+  de los offsets. Un cambio posterior de zona del dispositivo no reinterpreta
+  los instantes guardados.
 
 Criterio de cierre:
 - Se registra un periodo pasado válido.
