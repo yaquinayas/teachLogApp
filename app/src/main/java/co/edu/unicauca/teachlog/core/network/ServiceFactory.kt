@@ -3,6 +3,7 @@ package co.edu.unicauca.teachlog.core.network
 import co.edu.unicauca.teachlog.data.remote.api.AuthApi
 import co.edu.unicauca.teachlog.data.remote.api.ActivityDefinitionsApi
 import co.edu.unicauca.teachlog.data.remote.api.ActivitySessionsApi
+import co.edu.unicauca.teachlog.data.remote.api.ActivitySuggestionsApi
 import co.edu.unicauca.teachlog.data.remote.api.FormsApi
 import co.edu.unicauca.teachlog.data.remote.api.OnboardingApi
 import co.edu.unicauca.teachlog.data.remote.api.TrackingEventsApi
@@ -32,5 +33,9 @@ object ServiceFactory {
 
     fun provideActivitySessionsApi(): ActivitySessionsApi {
         return ApiClient.trackingRetrofit.create(ActivitySessionsApi::class.java)
+    }
+
+    fun provideActivitySuggestionsApi(): ActivitySuggestionsApi {
+        return ApiClient.trackingRetrofit.create(ActivitySuggestionsApi::class.java)
     }
 }

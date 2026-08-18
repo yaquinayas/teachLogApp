@@ -20,6 +20,8 @@ import co.edu.unicauca.teachlog.presentation.profile.ProfileScreen
 import co.edu.unicauca.teachlog.presentation.profile.ProfileViewModel
 import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveScreen
 import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveViewModel
+import co.edu.unicauca.teachlog.presentation.suggestion.SuggestionScreen
+import co.edu.unicauca.teachlog.presentation.suggestion.SuggestionViewModel
 
 private enum class MainDestination(
     val route: String,
@@ -37,14 +39,25 @@ fun MainScreen(
     retrospectiveViewModel: RetrospectiveViewModel,
     historyViewModel: HistoryViewModel,
     profileViewModel: ProfileViewModel,
+    suggestionViewModel: SuggestionViewModel,
     onCompleteOnboarding: () -> Unit,
     onLoggedOut: () -> Unit,
 ) {
     var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
     var isRetrospectiveOpen by rememberSaveable { mutableStateOf(false) }
+    var isSuggestionOpen by rememberSaveable { mutableStateOf(false) }
+
+    if (isSuggestionOpen) {
+        SuggestionScreen(suggestionViewModel) { isSuggestionOpen = false }
+        return
+    }
 
     if (isRetrospectiveOpen) {
-        RetrospectiveScreen(retrospectiveViewModel) { isRetrospectiveOpen = false }
+        RetrospectiveScreen(
+            retrospectiveViewModel,
+            onClose = { isRetrospectiveOpen = false },
+            onSuggestActivity = { isSuggestionOpen = true },
+        )
         return
     }
 
@@ -64,12 +77,16 @@ fun MainScreen(
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
             when (selectedRoute) {
-                Routes.HISTORY -> HistoryScreen(historyViewModel)
+                Routes.HISTORY -> HistoryScreen(
+                    historyViewModel,
+                    onSuggestActivity = { isSuggestionOpen = true },
+                )
                 Routes.PROFILE -> ProfileScreen(profileViewModel, onLoggedOut)
                 else -> HomeScreen(
                     homeViewModel,
                     onRegisterPastActivity = { isRetrospectiveOpen = true },
                     onCompleteOnboarding = onCompleteOnboarding,
+                    onSuggestActivity = { isSuggestionOpen = true },
                 )
             }
         }

@@ -35,6 +35,7 @@ fun ActivitySelectorSheet(
     onSelect: (ActivityDefinition) -> Unit,
     onLoadMore: () -> Unit,
     onConfirm: () -> Unit,
+    onSuggestActivity: () -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -101,6 +102,10 @@ fun ActivitySelectorSheet(
                     }
                 )
             }
+            Button(
+                onClick = onSuggestActivity,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Sugerir una actividad") }
         }
     }
 }

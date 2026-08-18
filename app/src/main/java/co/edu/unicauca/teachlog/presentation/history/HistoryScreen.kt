@@ -32,7 +32,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun HistoryScreen(viewModel: HistoryViewModel) {
+fun HistoryScreen(
+    viewModel: HistoryViewModel,
+    onSuggestActivity: () -> Unit = {},
+) {
     val state by viewModel.state.collectAsState()
     when {
         state.editorDraft != null -> SessionEditorScreen(
@@ -75,6 +78,10 @@ fun HistoryScreen(viewModel: HistoryViewModel) {
             onSelect = viewModel::selectActivity,
             onLoadMore = viewModel::loadMoreActivities,
             onConfirm = viewModel::confirmActivitySelection,
+            onSuggestActivity = {
+                viewModel.closeActivitySelector()
+                onSuggestActivity()
+            },
         )
     }
 }

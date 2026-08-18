@@ -50,6 +50,7 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onRegisterPastActivity: () -> Unit = {},
     onCompleteOnboarding: () -> Unit = {},
+    onSuggestActivity: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     var showRecoveryEndDialog by remember { mutableStateOf(false) }
@@ -257,6 +258,10 @@ fun HomeScreen(
             onSelect = viewModel::selectActivity,
             onLoadMore = viewModel::loadMore,
             onConfirm = viewModel::confirmActivitySelection,
+            onSuggestActivity = {
+                viewModel.closeActivitySelector()
+                onSuggestActivity()
+            },
         )
     }
     if (showRecoveryEndDialog) {

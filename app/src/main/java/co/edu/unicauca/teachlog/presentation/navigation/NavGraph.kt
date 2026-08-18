@@ -41,6 +41,8 @@ import co.edu.unicauca.teachlog.presentation.splash.SplashState
 import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveViewModel
 import co.edu.unicauca.teachlog.presentation.history.HistoryViewModel
 import co.edu.unicauca.teachlog.presentation.profile.ProfileViewModel
+import co.edu.unicauca.teachlog.presentation.suggestion.SuggestionViewModel
+import co.edu.unicauca.teachlog.data.repository.ActivitySuggestionRepositoryImpl
 
 
 @Composable
@@ -211,11 +213,19 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     eventSyncScheduler = WorkManagerEventSyncScheduler(context),
                 )
             }
+            val suggestionViewModel = remember {
+                SuggestionViewModel(
+                    ActivitySuggestionRepositoryImpl(
+                        ServiceFactory.provideActivitySuggestionsApi()
+                    )
+                )
+            }
             MainScreen(
                 homeViewModel,
                 retrospectiveViewModel,
                 historyViewModel,
                 profileViewModel,
+                suggestionViewModel,
                 onCompleteOnboarding = { navController.navigate(Routes.ONBOARDING) },
                 onLoggedOut = {
                     navController.navigate(Routes.LOGIN) {

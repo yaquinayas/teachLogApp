@@ -599,11 +599,11 @@ Objetivo:
 Permitir proponer una actividad cuando no existe en el catálogo.
 
 Trabajo:
-1. Añadir “Sugerir una actividad” dentro del selector.
-2. Solicitar únicamente nombre y descripción.
-3. Enviar la sugerencia y mostrar estado pendiente.
-4. No agregarla automáticamente al catálogo.
-5. Contemplar Pending, Approved, Rejected y Cancelled, disponibles en consulta.
+1. ✅ Añadir “Sugerir una actividad” dentro del selector.
+2. ✅ Solicitar únicamente nombre y descripción.
+3. ✅ Enviar la sugerencia y mostrar estado pendiente.
+4. ✅ No agregarla automáticamente al catálogo.
+5. ✅ Contemplar Pending, Approved, Rejected y Cancelled, disponibles en consulta.
 
 Dependencias:
 - POST, GET, PATCH y DELETE /activity-suggestions, ya documentados.
@@ -611,13 +611,21 @@ Dependencias:
 Elementos por definir:
 - ✅ Decisión tomada: no se solicitará justificación y no se ampliará el payload
   backend.
-- Alcance MVP para editar o cancelar sugerencias Pending y cancelar Approved.
-- Textos de UI para conflictos 409 y estados Rejected/Cancelled.
-- Actualización del catálogo después de que una sugerencia sea aprobada.
+- ✅ Decisión tomada: `Pending` puede editarse y eliminarse. `Approved`,
+  `Rejected` y `Cancelled` son de solo lectura en el MVP; no se expondrá la
+  cancelación de una sugerencia Approved por su impacto en el catálogo oficial.
+- ✅ Decisión tomada: la UI usa “Pendiente de revisión”, “Aprobada”, “Rechazada”
+  y “Cancelada”; `review_comment` se muestra cuando exista. Un HTTP 409 se
+  traduce a un mensaje funcional sin mostrar detalles HTTP.
+- ✅ Decisión tomada: una aprobación no inserta directamente datos en la caché.
+  El selector obtiene la definición mediante la siguiente consulta o recarga de
+  `GET /activity-definitions`.
+- ✅ Decisión tomada: “Sugerir una actividad” abre nombre y descripción opcional;
+  el mismo flujo ofrece “Mis sugerencias” paginadas de 20 en orden descendente.
 
 Criterio de cierre:
-- La sugerencia se envía sin alterar el catálogo oficial.
-- La UI presenta estados comprensibles sin exponer detalles técnicos.
+- ✅ La sugerencia se envía sin alterar el catálogo oficial.
+- ✅ La UI presenta estados comprensibles sin exponer detalles técnicos.
 
 FASE 11 — Endurecimiento del MVP
 

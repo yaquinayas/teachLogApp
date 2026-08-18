@@ -33,6 +33,7 @@ import java.time.format.DateTimeFormatter
 fun RetrospectiveScreen(
     viewModel: RetrospectiveViewModel,
     onClose: () -> Unit,
+    onSuggestActivity: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val editor = state.editorDraft
@@ -59,6 +60,10 @@ fun RetrospectiveScreen(
             onDismiss = viewModel::closeSelector,
             onSearch = viewModel::updateSearch,
             onSelect = viewModel::applySelectedToPendingPeriod,
+            onSuggestActivity = {
+                viewModel.closeSelector()
+                onSuggestActivity()
+            },
         )
     }
 }
@@ -130,6 +135,7 @@ private fun ActivityDialog(
     onDismiss: () -> Unit,
     onSearch: (String) -> Unit,
     onSelect: (co.edu.unicauca.teachlog.domain.model.ActivityDefinition) -> Unit,
+    onSuggestActivity: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -145,6 +151,7 @@ private fun ActivityDialog(
                         )
                     }
                 }
+                TextButton(onClick = onSuggestActivity) { Text("Sugerir una actividad") }
             }
         },
         confirmButton = {},
