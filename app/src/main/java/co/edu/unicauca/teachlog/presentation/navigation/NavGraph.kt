@@ -20,6 +20,7 @@ import co.edu.unicauca.teachlog.data.repository.ActiveSessionRecoveryRepositoryI
 import co.edu.unicauca.teachlog.data.repository.ActivitySessionRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.EventSyncRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.SessionEditDraftRepositoryImpl
+import co.edu.unicauca.teachlog.data.repository.RetrospectiveDraftRepositoryImpl
 import co.edu.unicauca.teachlog.data.sync.WorkManagerEventSyncScheduler
 import co.edu.unicauca.teachlog.data.repository.OnboardingRepositoryImpl
 import co.edu.unicauca.teachlog.domain.usecase.CompleteOnboardingUseCase
@@ -36,6 +37,7 @@ import co.edu.unicauca.teachlog.presentation.home.HomeViewModel
 import co.edu.unicauca.teachlog.presentation.splash.SplashViewModel
 import co.edu.unicauca.teachlog.presentation.splash.SplashScreen
 import co.edu.unicauca.teachlog.presentation.splash.SplashState
+import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveViewModel
 
 
 @Composable
@@ -134,12 +136,15 @@ fun AppNavGraph(viewModel: LoginViewModel){
         }
 
         composable(Routes.HOME){
+            val activityRepository = remember {
+                ActivityDefinitionRepositoryImpl(
+                    database = database,
+                    api = ServiceFactory.provideActivityDefinitionsApi(),
+                )
+            }
             val homeViewModel = remember {
                 HomeViewModel(
-                    activityRepository = ActivityDefinitionRepositoryImpl(
-                        database = database,
-                        api = ServiceFactory.provideActivityDefinitionsApi(),
-                    ),
+                    activityRepository = activityRepository,
                     sessionRepository = ActivitySessionRepositoryImpl(database),
                     activeSessionRecoveryRepository = ActiveSessionRecoveryRepositoryImpl(
                         database = database,
@@ -157,7 +162,20 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     },
                 )
             }
-            MainScreen(homeViewModel)
+            val retrospectiveViewModel = remember {
+                RetrospectiveViewModel(
+                    repository = RetrospectiveDraftRepositoryImpl(
+                        database = database,
+                        activitySessionsApi = ServiceFactory.provideActivitySessionsApi(),
+                    ),
+                    activityRepository = activityRepository,
+                    eventSyncScheduler = WorkManagerEventSyncScheduler(context),
+                    teacherIdProvider = {
+                        tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
+                    },
+                )
+            }
+            MainScreen(homeViewModel, retrospectiveViewModel)
         }
     }
 }

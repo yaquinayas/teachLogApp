@@ -10,6 +10,7 @@ import co.edu.unicauca.teachlog.data.local.entity.PendingEventEntity
 import co.edu.unicauca.teachlog.data.local.entity.SessionEntity
 import co.edu.unicauca.teachlog.data.local.EventPayloadCodec
 import co.edu.unicauca.teachlog.data.local.model.RetrospectiveDraftWithPeriods
+import co.edu.unicauca.teachlog.data.remote.api.ActivitySessionsApi
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.DraftActivityPeriod
 import co.edu.unicauca.teachlog.domain.model.RetrospectiveDraft
@@ -21,6 +22,7 @@ import co.edu.unicauca.teachlog.domain.repository.ConflictingSession
 import co.edu.unicauca.teachlog.domain.repository.PreparedRetrospectiveBatch
 import co.edu.unicauca.teachlog.domain.repository.RetrospectiveDraftRepository
 import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -31,6 +33,7 @@ class RetrospectiveDraftRepositoryImpl(
     private val clock: Clock = Clock.systemUTC(),
     private val payloadCodec: EventPayloadCodec = EventPayloadCodec(),
     private val uuidFactory: () -> UUID = UUID::randomUUID,
+    private val activitySessionsApi: ActivitySessionsApi? = null,
 ) : RetrospectiveDraftRepository {
     override suspend fun save(teacherId: String, draft: RetrospectiveDraft) {
         ZoneId.of(draft.zoneId)
@@ -72,7 +75,21 @@ class RetrospectiveDraftRepositoryImpl(
     override suspend fun prepareSubmission(
         teacherId: String,
         draftId: UUID,
-    ): PreparedRetrospectiveBatch = database.withTransaction {
+    ): PreparedRetrospectiveBatch {
+        val previewStored = requireNotNull(
+            database.retrospectiveDraftDao().getDraft(draftId.toString())
+        ) {
+            "Retrospective draft not found"
+        }
+        require(previewStored.draft.teacherId == teacherId) { "Draft belongs to another teacher" }
+        require(previewStored.draft.status != STATUS_PREPARED) {
+            "Draft already has a prepared batch"
+        }
+        val preview = previewStored.toDomain()
+        require(preview.canSubmit) { "Retrospective draft is not fully classified" }
+        findRemoteOverlap(preview)?.let { throw SessionTimeOverlapException(it) }
+
+        return database.withTransaction {
         val stored = requireNotNull(database.retrospectiveDraftDao().getDraft(draftId.toString())) {
             "Retrospective draft not found"
         }
@@ -168,6 +185,38 @@ class RetrospectiveDraftRepositoryImpl(
             )
         )
         PreparedRetrospectiveBatch(batchId, events.size)
+        }
+    }
+
+    private suspend fun findRemoteOverlap(draft: RetrospectiveDraft): ConflictingSession? {
+        val api = activitySessionsApi ?: return null
+        var offset = 0
+        while (true) {
+            val page = try {
+                api.getSessions(
+                    startedFrom = draft.startedAt.toString(),
+                    startedTo = draft.endedAt.toString(),
+                    limit = REMOTE_PAGE_SIZE,
+                    offset = offset,
+                )
+            } catch (_: IOException) {
+                return null
+            }
+            page.firstOrNull { remote ->
+                remote.id != draft.id.toString() &&
+                    !remote.state.equals(SessionState.CANCELLED.name, ignoreCase = true) &&
+                    Instant.parse(remote.started_at) < draft.endedAt &&
+                    (remote.ended_at == null || Instant.parse(remote.ended_at) > draft.startedAt)
+            }?.let { remote ->
+                return ConflictingSession(
+                    sessionId = UUID.fromString(remote.id),
+                    startedAt = Instant.parse(remote.started_at),
+                    endedAt = remote.ended_at?.let(Instant::parse),
+                )
+            }
+            if (page.size < REMOTE_PAGE_SIZE) return null
+            offset += REMOTE_PAGE_SIZE
+        }
     }
 
     private suspend fun getOrCreateDeviceState(): DeviceStateEntity {
@@ -200,5 +249,6 @@ class RetrospectiveDraftRepositoryImpl(
         const val STATUS_PREPARED = "PREPARED"
         const val MAX_BATCH_SIZE = 50
         const val FIRST_SEQUENCE_NUMBER = 1L
+        const val REMOTE_PAGE_SIZE = 100
     }
 }

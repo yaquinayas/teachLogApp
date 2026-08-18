@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import co.edu.unicauca.teachlog.data.local.TeachLogDatabase
 import co.edu.unicauca.teachlog.data.local.entity.SessionEntity
 import co.edu.unicauca.teachlog.data.remote.api.TrackingEventsApi
+import co.edu.unicauca.teachlog.data.remote.api.ActivitySessionsApi
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
 import co.edu.unicauca.teachlog.data.remote.dto.EventBatchRequestDto
 import co.edu.unicauca.teachlog.data.remote.dto.EventBatchResponseDto
 import co.edu.unicauca.teachlog.data.remote.dto.RejectedEventDto
@@ -16,6 +18,7 @@ import co.edu.unicauca.teachlog.domain.model.RetrospectiveDraft
 import co.edu.unicauca.teachlog.domain.model.SessionState
 import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
 import java.time.Clock
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
@@ -128,6 +131,48 @@ class RetrospectiveDraftRepositoryImplTest {
     }
 
     @Test
+    fun remoteOverlapPreservesDraftWithoutCreatingBatch() = runBlocking {
+        val remote = remoteSession(
+            start = "2026-08-17T13:30:00Z",
+            end = "2026-08-17T14:30:00Z",
+        )
+        val api = FakeActivitySessionsApi(listOf(remote))
+        val repository = RetrospectiveDraftRepositoryImpl(
+            database = database,
+            clock = clock,
+            activitySessionsApi = api,
+        )
+        val draft = retrospectiveDraft()
+        repository.save(TEACHER_ID, draft)
+
+        val result = runCatching { repository.prepareSubmission(TEACHER_ID, draft.id) }
+
+        assertTrue(result.exceptionOrNull() is SessionTimeOverlapException)
+        assertEquals(draft.startedAt.toString(), api.startedFrom)
+        assertEquals(draft.endedAt.toString(), api.startedTo)
+        assertTrue(database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).isEmpty())
+        assertNotNull(repository.get(TEACHER_ID, draft.id))
+    }
+
+    @Test
+    fun remoteTransportFailureAllowsOfflineBatchPreparation() = runBlocking {
+        val api = FakeActivitySessionsApi(emptyList()).apply {
+            failure = IOException("offline")
+        }
+        val repository = RetrospectiveDraftRepositoryImpl(
+            database = database,
+            clock = clock,
+            activitySessionsApi = api,
+        )
+        val draft = retrospectiveDraft()
+        repository.save(TEACHER_ID, draft)
+
+        val prepared = repository.prepareSubmission(TEACHER_ID, draft.id)
+
+        assertEquals(3, prepared.eventCount)
+    }
+
+    @Test
     fun completeAcceptanceDeletesRetrospectiveDraft() = runBlocking {
         val repository = RetrospectiveDraftRepositoryImpl(database, clock)
         val draft = retrospectiveDraft()
@@ -196,6 +241,38 @@ class RetrospectiveDraftRepositoryImplTest {
             }
         }
     }
+
+    private class FakeActivitySessionsApi(
+        private val sessions: List<ActivitySessionDetailDto>,
+    ) : ActivitySessionsApi {
+        var failure: Throwable? = null
+        var startedFrom: String? = null
+        var startedTo: String? = null
+
+        override suspend fun getSessions(
+            startedFrom: String,
+            startedTo: String,
+            limit: Int,
+            offset: Int,
+        ): List<ActivitySessionDetailDto> {
+            failure?.let { throw it }
+            this.startedFrom = startedFrom
+            this.startedTo = startedTo
+            return sessions.drop(offset).take(limit)
+        }
+
+        override suspend fun getActiveSession(): ActivitySessionDetailDto? = null
+    }
+
+    private fun remoteSession(start: String, end: String?) = ActivitySessionDetailDto(
+        id = UUID.randomUUID().toString(),
+        teacher_id = TEACHER_ID,
+        state = "Completed",
+        capture_mode = "LIVE",
+        started_at = start,
+        ended_at = end,
+        version = 1,
+    )
 
     private companion object {
         const val TEACHER_ID = "teacher-1"

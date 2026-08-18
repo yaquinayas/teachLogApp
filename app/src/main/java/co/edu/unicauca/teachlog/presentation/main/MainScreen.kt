@@ -16,6 +16,8 @@ import co.edu.unicauca.teachlog.presentation.history.HistoryScreen
 import co.edu.unicauca.teachlog.presentation.home.HomeScreen
 import co.edu.unicauca.teachlog.presentation.navigation.Routes
 import co.edu.unicauca.teachlog.presentation.profile.ProfileScreen
+import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveScreen
+import co.edu.unicauca.teachlog.presentation.retrospective.RetrospectiveViewModel
 
 private enum class MainDestination(
     val route: String,
@@ -28,8 +30,17 @@ private enum class MainDestination(
 }
 
 @Composable
-fun MainScreen(homeViewModel: co.edu.unicauca.teachlog.presentation.home.HomeViewModel) {
+fun MainScreen(
+    homeViewModel: co.edu.unicauca.teachlog.presentation.home.HomeViewModel,
+    retrospectiveViewModel: RetrospectiveViewModel,
+) {
     var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
+    var isRetrospectiveOpen by rememberSaveable { mutableStateOf(false) }
+
+    if (isRetrospectiveOpen) {
+        RetrospectiveScreen(retrospectiveViewModel) { isRetrospectiveOpen = false }
+        return
+    }
 
     Scaffold(
         bottomBar = {
@@ -49,7 +60,10 @@ fun MainScreen(homeViewModel: co.edu.unicauca.teachlog.presentation.home.HomeVie
             when (selectedRoute) {
                 Routes.HISTORY -> HistoryScreen()
                 Routes.PROFILE -> ProfileScreen()
-                else -> HomeScreen(homeViewModel)
+                else -> HomeScreen(
+                    homeViewModel,
+                    onRegisterPastActivity = { isRetrospectiveOpen = true },
+                )
             }
         }
     }

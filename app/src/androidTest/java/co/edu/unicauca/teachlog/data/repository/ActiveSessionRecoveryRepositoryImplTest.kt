@@ -69,6 +69,13 @@ class ActiveSessionRecoveryRepositoryImplTest {
     ) : ActivitySessionsApi {
         var failure: Throwable? = null
 
+        override suspend fun getSessions(
+            startedFrom: String,
+            startedTo: String,
+            limit: Int,
+            offset: Int,
+        ): List<ActivitySessionDetailDto> = emptyList()
+
         override suspend fun getActiveSession(): ActivitySessionDetailDto? {
             failure?.let { throw it }
             return active
