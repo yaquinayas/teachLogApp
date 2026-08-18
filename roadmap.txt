@@ -517,13 +517,17 @@ Objetivo:
 Recuperar una sesión abierta después de cierre, suspensión o interrupción prolongada.
 
 Trabajo:
-1. Detectar al iniciar si existe una sesión abierta persistida.
-2. Aplicar la regla acordada para distinguir sesión activa de abandonada.
-3. Permitir continuar.
-4. Permitir finalizar, indicar la hora real y corregir con el editor temporal.
-5. Incorporar descarte únicamente si la regla de dominio y el contrato backend están definidos.
-6. Mostrar en Home la sección Pendientes solo cuando existan elementos.
-7. Incluir sesiones sin clasificar, sin finalizar o requisitos de encuesta pendientes.
+1. ✅ Detectar al iniciar una sesión abierta local o remota, importarla sin crear
+   eventos duplicados y conservar sus identificadores y timestamps.
+2. ✅ Distinguir sesión activa de abandonada mediante el parámetro configurable
+   `SESSION_RECOVERY_THRESHOLD_HOURS`, inicialmente 4.
+3. ✅ Permitir continuar con el mismo identificador. Si estaba pausada, se genera
+   la reanudación normal; si estaba iniciada, se reconoce y continúa.
+4. ✅ Permitir finalizar indicando fecha y hora real, y abrir inmediatamente el
+   editor temporal para corregir la distribución.
+5. ⬜ Incorporar descarte únicamente si la regla de dominio y el contrato backend están definidos.
+6. ⬜ Mostrar en Home la sección Pendientes solo cuando existan elementos.
+7. ⬜ Incluir sesiones sin clasificar, sin finalizar o requisitos de encuesta pendientes.
 
 Dependencias:
 - Umbral cliente configurable `SESSION_RECOVERY_THRESHOLD_HOURS`, inicialmente 4.

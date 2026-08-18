@@ -9,13 +9,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,13 +36,19 @@ import co.edu.unicauca.teachlog.presentation.sessioneditor.SessionEditorScreen
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
     onRegisterPastActivity: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
+    var showRecoveryEndDialog by remember { mutableStateOf(false) }
 
     if (state.isEditorOpen && state.editDraft != null) {
         SessionEditorScreen(
@@ -100,6 +116,25 @@ fun HomeScreen(
                 Button(onClick = viewModel::closeSummary, modifier = Modifier.fillMaxWidth()) {
                     Text("Guardar sesión")
                 }
+            }
+            state.activeSession != null && state.isRecoveryRequired -> {
+                val session = requireNotNull(state.activeSession)
+                Text("Sesión pendiente de revisar", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(12.dp))
+                Text("Inició el ${formatDateTime(session.startedAt)}")
+                Text(session.segments.lastOrNull()?.activity?.name ?: "Actividad")
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = viewModel::continueRecoveredSession,
+                    enabled = !state.isApplyingSessionAction,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Continuar sesión") }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { showRecoveryEndDialog = true },
+                    enabled = !state.isApplyingSessionAction,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Finalizar y corregir") }
             }
             state.activeSession != null -> {
                 val session = requireNotNull(state.activeSession)
@@ -183,12 +218,70 @@ fun HomeScreen(
             onConfirm = viewModel::confirmActivitySelection,
         )
     }
+    if (showRecoveryEndDialog) {
+        RecoveryEndDialog(
+            initial = Instant.ofEpochMilli(state.nowEpochMillis),
+            onDismiss = { showRecoveryEndDialog = false },
+            onConfirm = { endedAt ->
+                showRecoveryEndDialog = false
+                viewModel.completeRecoveredSession(endedAt)
+            },
+        )
+    }
 }
 
 private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 private fun formatTime(instant: Instant): String =
     timeFormatter.format(instant.atZone(ZoneId.systemDefault()))
+
+private val dateTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+private fun formatDateTime(instant: Instant): String =
+    dateTimeFormatter.format(instant.atZone(ZoneId.systemDefault()))
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecoveryEndDialog(
+    initial: Instant,
+    onDismiss: () -> Unit,
+    onConfirm: (Instant) -> Unit,
+) {
+    val zoned = initial.atZone(ZoneId.systemDefault())
+    val dateState = rememberDatePickerState(
+        initialSelectedDateMillis = zoned.toLocalDate().atStartOfDay(ZoneOffset.UTC)
+            .toInstant().toEpochMilli(),
+    )
+    val timeState = rememberTimePickerState(
+        initialHour = zoned.hour,
+        initialMinute = zoned.minute,
+        is24Hour = true,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Hora real de finalización") },
+        text = {
+            Column {
+                DatePicker(state = dateState)
+                TimePicker(state = timeState)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val selectedDate = dateState.selectedDateMillis?.let { millis ->
+                    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                } ?: LocalDate.now()
+                onConfirm(
+                    ZonedDateTime.of(
+                        selectedDate,
+                        LocalTime.of(timeState.hour, timeState.minute),
+                        ZoneId.systemDefault(),
+                    ).toInstant()
+                )
+            }) { Text("Finalizar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
 
 private fun syncLabel(state: SyncDisplayState): String = when (state) {
     SyncDisplayState.PENDING -> "Pendiente de sincronizar"

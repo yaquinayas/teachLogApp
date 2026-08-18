@@ -42,7 +42,16 @@ class HomeViewModel(
     init {
         viewModelScope.launch {
             while (true) {
-                _state.update { it.copy(nowEpochMillis = clock.millis()) }
+                _state.update { state ->
+                    val now = clock.instant()
+                    val active = state.activeSession
+                    state.copy(
+                        nowEpochMillis = now.toEpochMilli(),
+                        isRecoveryRequired = active != null &&
+                            state.acknowledgedRecoverySessionId != active.id &&
+                            requiresSessionRecovery(active, now),
+                    )
+                }
                 delay(TIMER_TICK_MILLIS)
             }
         }
@@ -66,7 +75,16 @@ class HomeViewModel(
                 }
             }
             sessionRepository.observeActiveSession(currentTeacherId).collect { session ->
-                _state.update { it.copy(activeSession = session) }
+                _state.update { state ->
+                    val acknowledged = state.acknowledgedRecoverySessionId
+                        ?.takeIf { session?.id == it }
+                    state.copy(
+                        activeSession = session,
+                        acknowledgedRecoverySessionId = acknowledged,
+                        isRecoveryRequired = session != null && acknowledged != session.id &&
+                            requiresSessionRecovery(session, clock.instant()),
+                    )
+                }
                 syncStateJob?.cancel()
                 if (session != null) observeSyncState(session.id.toString())
             }
@@ -134,6 +152,57 @@ class HomeViewModel(
     }
 
     fun resumeSameActivity() = resumeSession(activity = null)
+
+    fun continueRecoveredSession() {
+        val session = _state.value.activeSession ?: return
+        if (session.state == co.edu.unicauca.teachlog.domain.model.SessionState.PAUSED) {
+            val teacher = teacherId ?: return
+            viewModelScope.launch {
+                _state.update { it.copy(isApplyingSessionAction = true, message = null) }
+                runCatching {
+                    sessionRepository.resumeSession(teacher, session.id, null, clock.instant())
+                }.onSuccess {
+                    eventSyncScheduler.schedulePendingSync(teacher)
+                    _state.update {
+                        it.copy(
+                            acknowledgedRecoverySessionId = session.id,
+                            isRecoveryRequired = false,
+                            isApplyingSessionAction = false,
+                        )
+                    }
+                }.onFailure { showActionError("No fue posible continuar la sesión.") }
+            }
+        } else {
+            _state.update {
+                it.copy(
+                    acknowledgedRecoverySessionId = session.id,
+                    isRecoveryRequired = false,
+                )
+            }
+        }
+    }
+
+    fun completeRecoveredSession(endedAt: java.time.Instant) {
+        val teacher = teacherId ?: return
+        val session = _state.value.activeSession ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(isApplyingSessionAction = true, message = null) }
+            runCatching { sessionRepository.completeSession(teacher, session.id, endedAt) }
+                .onSuccess { completed ->
+                    eventSyncScheduler.schedulePendingSync(teacher)
+                    _state.update {
+                        it.copy(
+                            completedSession = completed,
+                            isRecoveryRequired = false,
+                            acknowledgedRecoverySessionId = null,
+                            isApplyingSessionAction = false,
+                        )
+                    }
+                    openEditor()
+                }
+                .onFailure { showActionError("La hora de finalización no es válida.") }
+        }
+    }
 
     fun completeSession() = applyToActiveSession { teacher, sessionId, now ->
         val completed = sessionRepository.completeSession(teacher, sessionId, now)

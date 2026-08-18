@@ -5,6 +5,8 @@ import co.edu.unicauca.teachlog.domain.model.ActivitySession
 import co.edu.unicauca.teachlog.domain.model.DraftValidationError
 import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
 import java.util.UUID
+import java.time.Duration
+import java.time.Instant
 
 enum class SelectorPurpose { START_SESSION, RESUME_WITH_ANOTHER_ACTIVITY, ASSIGN_EDITOR_PERIOD }
 
@@ -33,5 +35,15 @@ data class HomeState(
     val canLoadMore: Boolean = false,
     val isStartingSession: Boolean = false,
     val isApplyingSessionAction: Boolean = false,
+    val isRecoveryRequired: Boolean = false,
+    val acknowledgedRecoverySessionId: UUID? = null,
     val message: String? = null,
 )
+
+fun requiresSessionRecovery(
+    session: ActivitySession,
+    now: Instant,
+    thresholdHours: Long = SESSION_RECOVERY_THRESHOLD_HOURS,
+): Boolean = Duration.between(session.startedAt, now) >= Duration.ofHours(thresholdHours)
+
+const val SESSION_RECOVERY_THRESHOLD_HOURS = 4L
