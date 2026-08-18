@@ -58,7 +58,11 @@ class SessionHistoryRepositoryImpl(
         sessionId: String,
     ): ActivitySession {
         if (!database.pendingEventDao().hasProtectedChanges(sessionId)) {
-            importDetail(teacherId, api.getSession(sessionId))
+            try {
+                importDetail(teacherId, api.getSession(sessionId))
+            } catch (_: IOException) {
+                // Se permite editar la copia local cuando no hay conectividad.
+            }
         }
         return requireNotNull(database.sessionDao().getSession(sessionId)) {
             "Session not found"

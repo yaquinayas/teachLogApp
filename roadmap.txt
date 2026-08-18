@@ -477,10 +477,16 @@ Trabajo:
    y paginación incremental de 20 sesiones.
 2. ✅ Mostrar fecha, rango horario, duración, actividades principales, tiempo sin
    clasificar y estado local de sincronización.
-3. ⬜ Permitir completar una sesión pendiente.
-4. ⬜ Implementar detalle con distribución temporal.
-5. ⬜ Reutilizar el editor temporal para modificar rango y distribución.
-6. ⬜ Aplicar las mismas validaciones de invariantes y solapamientos.
+3. ✅ Permitir completar una sesión pendiente. Los intervalos activos sin
+   clasificar se convierten en periodos editables con actividad nula.
+4. ✅ Implementar detalle con rango, duración, distribución por actividades,
+   pausas, intervalos sin clasificar y estado de sincronización.
+5. ✅ Reutilizar el editor temporal y el selector de actividades para modificar
+   rango y distribución desde Historial. Antes de editar se refresca el detalle
+   remoto cuando no existen cambios locales protegidos.
+6. ✅ Aplicar las mismas invariantes temporales y validaciones de solapamiento
+   contra Room y `GET /activity-sessions`. Sin red se conserva el flujo offline;
+   ante conflicto se mantiene el borrador y se muestra el rango conflictivo.
 
 Dependencias:
 - GET /activity-sessions y GET /activity-sessions/{session_id}, ya documentados.
@@ -501,9 +507,9 @@ Elementos por definir:
   modifica. Backend no devuelve la nueva versión en la respuesta del batch.
 
 Criterio de cierre:
-- El historial refleja sesiones sincronizadas y pendientes según la estrategia acordada.
-- Una sesión finalizada puede corregirse.
-- Las correcciones no crean solapamientos ni rangos inválidos.
+- ✅ El historial refleja sesiones sincronizadas y pendientes según la estrategia acordada.
+- ✅ Una sesión finalizada puede corregirse.
+- ✅ Las correcciones no crean solapamientos ni rangos inválidos.
 
 FASE 8 — Recuperación de sesiones abandonadas y pendientes
 

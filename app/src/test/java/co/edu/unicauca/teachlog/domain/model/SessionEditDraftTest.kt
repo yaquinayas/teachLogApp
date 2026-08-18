@@ -3,10 +3,40 @@ package co.edu.unicauca.teachlog.domain.model
 import java.time.Instant
 import java.util.UUID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionEditDraftTest {
+    @Test
+    fun fromSessionCreatesEditablePeriodsForUnclassifiedActiveTime() {
+        val sessionId = UUID.randomUUID()
+        val session = ActivitySession(
+            id = sessionId,
+            captureMode = CaptureMode.LIVE,
+            state = SessionState.COMPLETED,
+            startedAt = at("08:00:00"),
+            endedAt = at("10:00:00"),
+            segments = listOf(
+                ActivitySegment(
+                    id = UUID.randomUUID(),
+                    sessionId = sessionId,
+                    activity = ActivityReference(UUID.randomUUID(), "Planeación"),
+                    startedAt = at("08:00:00"),
+                    endedAt = at("09:00:00"),
+                )
+            ),
+            pauses = emptyList(),
+            version = 1,
+        )
+
+        val draft = SessionEditDraft.from(session)
+
+        assertEquals(2, draft.periods.size)
+        assertNull(draft.periods.last().activity)
+        assertEquals(at("09:00:00"), draft.periods.last().startedAt)
+        assertEquals(at("10:00:00"), draft.periods.last().endedAt)
+    }
     private val sessionId = UUID.randomUUID()
     private val activity = ActivityReference(UUID.randomUUID(), "Planeación")
 

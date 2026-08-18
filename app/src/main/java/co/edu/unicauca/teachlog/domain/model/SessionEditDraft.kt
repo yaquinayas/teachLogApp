@@ -144,7 +144,7 @@ data class SessionEditDraft(
                 sessionId = session.id,
                 startedAt = session.startedAt,
                 endedAt = sessionEnd,
-                periods = session.segments.map { segment ->
+                periods = (session.segments.map { segment ->
                     DraftActivityPeriod(
                         id = segment.id,
                         activity = segment.activity,
@@ -153,7 +153,14 @@ data class SessionEditDraft(
                             "Editing requires closed activity periods"
                         },
                     )
-                }.sortedBy { it.startedAt },
+                } + session.classification().unclassifiedIntervals.map { interval ->
+                    DraftActivityPeriod(
+                        id = UUID.randomUUID(),
+                        activity = null,
+                        startedAt = interval.startedAt,
+                        endedAt = interval.endedAt,
+                    )
+                }).sortedBy { it.startedAt },
                 pauses = session.pauses,
             )
         }

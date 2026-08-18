@@ -157,7 +157,10 @@ fun AppNavGraph(viewModel: LoginViewModel){
                         api = ServiceFactory.provideTrackingEventsApi(),
                     ),
                     eventSyncScheduler = WorkManagerEventSyncScheduler(context),
-                    sessionEditDraftRepository = SessionEditDraftRepositoryImpl(database),
+                    sessionEditDraftRepository = SessionEditDraftRepositoryImpl(
+                        database = database,
+                        activitySessionsApi = ServiceFactory.provideActivitySessionsApi(),
+                    ),
                     observeEventSyncStates = database.pendingEventDao()::observeSyncStates,
                     teacherIdProvider = {
                         tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
@@ -183,6 +186,12 @@ fun AppNavGraph(viewModel: LoginViewModel){
                         database = database,
                         api = ServiceFactory.provideActivitySessionsApi(),
                     ),
+                    editRepository = SessionEditDraftRepositoryImpl(
+                        database = database,
+                        activitySessionsApi = ServiceFactory.provideActivitySessionsApi(),
+                    ),
+                    activityRepository = activityRepository,
+                    eventSyncScheduler = WorkManagerEventSyncScheduler(context),
                     teacherIdProvider = {
                         tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
                     },

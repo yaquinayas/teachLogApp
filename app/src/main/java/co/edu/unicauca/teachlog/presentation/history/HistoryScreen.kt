@@ -1,6 +1,7 @@
 package co.edu.unicauca.teachlog.presentation.history
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,10 @@ import androidx.compose.ui.unit.dp
 import co.edu.unicauca.teachlog.domain.model.ActivitySession
 import co.edu.unicauca.teachlog.domain.model.SessionSyncState
 import co.edu.unicauca.teachlog.domain.model.classification
+import co.edu.unicauca.teachlog.presentation.activityselector.ActivitySelectorSheet
+import co.edu.unicauca.teachlog.presentation.home.HomeState
+import co.edu.unicauca.teachlog.presentation.home.SelectorPurpose
+import co.edu.unicauca.teachlog.presentation.sessioneditor.SessionEditorScreen
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
@@ -29,7 +34,49 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun HistoryScreen(viewModel: HistoryViewModel) {
     val state by viewModel.state.collectAsState()
-    HistoryContent(state, viewModel::retry, viewModel::loadMore)
+    when {
+        state.editorDraft != null -> SessionEditorScreen(
+            draft = requireNotNull(state.editorDraft),
+            errors = state.editorErrors,
+            message = state.message,
+            isSaving = state.isSavingEditor,
+            onSelectActivity = viewModel::selectPeriodActivity,
+            onSplit = viewModel::splitPeriod,
+            onUpdatePeriod = viewModel::updatePeriodTime,
+            onUpdateSessionRange = viewModel::updateSessionTime,
+            onSave = viewModel::submitEditor,
+            onClose = viewModel::closeEditor,
+        )
+        state.selectedSession != null -> SessionDetailContent(
+            session = requireNotNull(state.selectedSession),
+            syncState = state.syncStates[requireNotNull(state.selectedSession).id],
+            isLoading = state.isSavingEditor,
+            message = state.message,
+            onEdit = viewModel::openEditor,
+            onClose = viewModel::closeDetail,
+        )
+        else -> HistoryContent(state, viewModel::retry, viewModel::loadMore, viewModel::openDetail)
+    }
+    if (state.isSelectorOpen) {
+        ActivitySelectorSheet(
+            state = HomeState(
+                isInitializing = false,
+                isSelectorOpen = true,
+                selectorPurpose = SelectorPurpose.ASSIGN_EDITOR_PERIOD,
+                search = state.search,
+                activities = state.activities,
+                selectedActivity = state.selectedActivity,
+                isLoadingActivities = state.isLoadingActivities,
+                canLoadMore = state.canLoadMoreActivities,
+                isSavingEditor = state.isSavingEditor,
+            ),
+            onDismiss = viewModel::closeActivitySelector,
+            onSearchChange = viewModel::updateSearch,
+            onSelect = viewModel::selectActivity,
+            onLoadMore = viewModel::loadMoreActivities,
+            onConfirm = viewModel::confirmActivitySelection,
+        )
+    }
 }
 
 @Composable
@@ -37,6 +84,7 @@ fun HistoryContent(
     state: HistoryState,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
+    onOpenSession: (java.util.UUID) -> Unit = {},
 ) {
     when {
         state.isLoading -> Column(
@@ -80,7 +128,11 @@ fun HistoryContent(
                         Text(dateLabel(date), style = MaterialTheme.typography.titleMedium)
                     }
                     items(sessions, key = { it.id }) { session ->
-                        SessionHistoryCard(session, state.syncStates[session.id])
+                        SessionHistoryCard(
+                            session,
+                            state.syncStates[session.id],
+                            onClick = { onOpenSession(session.id) },
+                        )
                     }
                 }
                 if (state.hasMore) {
@@ -101,8 +153,9 @@ fun HistoryContent(
 private fun SessionHistoryCard(
     session: ActivitySession,
     syncState: SessionSyncState?,
+    onClick: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -124,6 +177,73 @@ private fun SessionHistoryCard(
             Text(if (names.isEmpty()) "Sin actividad" else names.take(2).joinToString())
             syncState?.let { Text(syncLabel(it), style = MaterialTheme.typography.bodySmall) }
         }
+    }
+}
+
+@Composable
+fun SessionDetailContent(
+    session: ActivitySession,
+    syncState: SessionSyncState?,
+    isLoading: Boolean,
+    message: String?,
+    onEdit: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val classification = session.endedAt?.let { session.classification() }
+    LazyColumn(
+        Modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { Text("Detalle de sesión", style = MaterialTheme.typography.headlineSmall) }
+        item {
+            Text("${formatTime(session.startedAt)} – ${session.endedAt?.let(::formatTime) ?: "En curso"}")
+            session.endedAt?.let { Text("Duración: ${formatDuration(Duration.between(session.startedAt, it))}") }
+            classification?.let { value ->
+                val unclassified = value.unclassifiedIntervals.fold(Duration.ZERO) { total, interval ->
+                    total.plus(interval.duration)
+                }
+                Text("Tiempo activo: ${formatDuration(value.activeDuration)}")
+                Text("Tiempo sin clasificar: ${formatDuration(unclassified)}")
+            }
+            syncState?.let { Text(syncLabel(it)) }
+        }
+        items(session.segments, key = { it.id }) { segment ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(segment.activity.name ?: "Actividad")
+                    Text("${formatTime(segment.startedAt)} – ${segment.endedAt?.let(::formatTime) ?: "En curso"}")
+                }
+            }
+        }
+        items(session.pauses, key = { "pause-${it.startedAt}" }) { pause ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Pausa")
+                    Text("${formatTime(pause.startedAt)} – ${pause.endedAt?.let(::formatTime) ?: "En curso"}")
+                }
+            }
+        }
+        classification?.let { value ->
+            items(value.unclassifiedIntervals, key = { "unclassified-${it.startedAt}" }) { interval ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Sin clasificar")
+                        Text("${formatTime(interval.startedAt)} – ${formatTime(interval.endedAt)}")
+                    }
+                }
+            }
+        }
+        item {
+            Button(
+                onClick = onEdit,
+                enabled = session.endedAt != null && !isLoading,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (classification?.unclassifiedIntervals?.isNotEmpty() == true) "Completar" else "Editar")
+            }
+        }
+        item { Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Volver") } }
+        message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
     }
 }
 

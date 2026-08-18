@@ -44,6 +44,28 @@ class HistoryScreenTest {
         composeRule.onNodeWithText("Cargar más").assertIsDisplayed()
     }
 
+    @Test
+    fun detailShowsDistributionAndCompleteActionForUnclassifiedTime() {
+        val session = completedSession()
+        composeRule.setContent {
+            SessionDetailContent(
+                session = session,
+                syncState = SessionSyncState.SYNCED,
+                isLoading = false,
+                message = null,
+                onEdit = {},
+                onClose = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Detalle de sesión").assertIsDisplayed()
+        composeRule.onNodeWithText("Planeación").assertIsDisplayed()
+        composeRule.onNodeWithText("Tiempo sin clasificar: 0 h 30 min").assertIsDisplayed()
+        composeRule.onNodeWithText("Sin clasificar").assertIsDisplayed()
+        composeRule.onNodeWithText("Completar").assertIsDisplayed()
+        composeRule.onNodeWithText("Sincronizado").assertIsDisplayed()
+    }
+
     private fun completedSession(): ActivitySession {
         val sessionId = UUID.randomUUID()
         val activityId = UUID.randomUUID()
