@@ -35,6 +35,7 @@ fun MainScreen(
     homeViewModel: co.edu.unicauca.teachlog.presentation.home.HomeViewModel,
     retrospectiveViewModel: RetrospectiveViewModel,
     historyViewModel: HistoryViewModel,
+    onCompleteOnboarding: () -> Unit,
 ) {
     var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
     var isRetrospectiveOpen by rememberSaveable { mutableStateOf(false) }
@@ -65,6 +66,7 @@ fun MainScreen(
                 else -> HomeScreen(
                     homeViewModel,
                     onRegisterPastActivity = { isRetrospectiveOpen = true },
+                    onCompleteOnboarding = onCompleteOnboarding,
                 )
             }
         }

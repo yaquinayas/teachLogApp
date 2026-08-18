@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.EventSyncState
+import co.edu.unicauca.teachlog.domain.model.OnboardingStatus
 import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
 import co.edu.unicauca.teachlog.domain.repository.ActivityDefinitionRepository
 import co.edu.unicauca.teachlog.domain.repository.ActivitySessionRepository
@@ -31,6 +32,7 @@ class HomeViewModel(
     private val sessionEditDraftRepository: SessionEditDraftRepository,
     private val observeEventSyncStates: (String) -> Flow<List<String>>,
     private val teacherIdProvider: suspend () -> String?,
+    private val onboardingStatusProvider: suspend () -> OnboardingStatus,
     private val clock: Clock = Clock.systemUTC(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeState(nowEpochMillis = clock.millis()))
@@ -67,6 +69,15 @@ class HomeViewModel(
             }
             eventSyncScheduler.schedulePeriodicSync(currentTeacherId)
             eventSyncScheduler.schedulePendingSync(currentTeacherId)
+            viewModelScope.launch {
+                sessionRepository.observePendingClassificationSessions(currentTeacherId)
+                    .collect { sessions ->
+                        _state.update { it.copy(pendingClassificationSessions = sessions) }
+                    }
+            }
+            runCatching { onboardingStatusProvider() }.onSuccess { status ->
+                _state.update { it.copy(isOnboardingPending = status == OnboardingStatus.PENDING) }
+            }
             _state.update { it.copy(isInitializing = false) }
             runCatching {
                 activeSessionRecoveryRepository.canStartNewSession(currentTeacherId)
@@ -281,6 +292,13 @@ class HomeViewModel(
                 }
             }.onFailure { showEditorError("No fue posible abrir la distribución.") }
         }
+    }
+
+    fun openPendingSession(sessionId: java.util.UUID) {
+        val session = _state.value.pendingClassificationSessions
+            .singleOrNull { it.id == sessionId } ?: return
+        _state.update { it.copy(completedSession = session, message = null) }
+        openEditor()
     }
 
     fun closeEditor() {

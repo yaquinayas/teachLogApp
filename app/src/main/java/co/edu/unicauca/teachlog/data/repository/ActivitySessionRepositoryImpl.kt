@@ -14,9 +14,11 @@ import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.ActivitySegment
 import co.edu.unicauca.teachlog.domain.model.ActivitySession
 import co.edu.unicauca.teachlog.domain.model.CaptureMode
+import co.edu.unicauca.teachlog.domain.model.ClassificationState
 import co.edu.unicauca.teachlog.domain.model.EventSyncState
 import co.edu.unicauca.teachlog.domain.model.SessionState
 import co.edu.unicauca.teachlog.domain.model.SessionPause
+import co.edu.unicauca.teachlog.domain.model.classification
 import co.edu.unicauca.teachlog.domain.repository.ActivitySessionRepository
 import co.edu.unicauca.teachlog.domain.repository.SessionDiscardResult
 import java.time.Instant
@@ -31,6 +33,14 @@ class ActivitySessionRepositoryImpl(
 ) : ActivitySessionRepository {
     override fun observeActiveSession(teacherId: String): Flow<ActivitySession?> =
         database.sessionDao().observeActiveSession(teacherId).map { it?.toDomain() }
+
+    override fun observePendingClassificationSessions(
+        teacherId: String,
+    ): Flow<List<ActivitySession>> = database.sessionDao().observeCompletedSessions(teacherId)
+        .map { sessions ->
+            sessions.map { it.toDomain() }
+                .filter { it.classification().state != ClassificationState.CLASSIFIED }
+        }
 
     override suspend fun startLiveSession(
         teacherId: String,

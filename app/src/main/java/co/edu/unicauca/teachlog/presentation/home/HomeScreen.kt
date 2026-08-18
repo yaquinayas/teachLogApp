@@ -1,6 +1,8 @@
 package co.edu.unicauca.teachlog.presentation.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Card
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +49,7 @@ import java.time.ZonedDateTime
 fun HomeScreen(
     viewModel: HomeViewModel,
     onRegisterPastActivity: () -> Unit = {},
+    onCompleteOnboarding: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     var showRecoveryEndDialog by remember { mutableStateOf(false) }
@@ -80,6 +84,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -205,6 +210,35 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Registrar actividad pasada")
+                }
+                if (state.pendingClassificationSessions.isNotEmpty() || state.isOnboardingPending) {
+                    Spacer(Modifier.height(24.dp))
+                    Text("Pendientes", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(8.dp))
+                    state.pendingClassificationSessions.forEach { session ->
+                        val pendingSeconds = session.classification().unclassifiedIntervals
+                            .sumOf { it.duration.seconds }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(formatDateTime(session.startedAt))
+                                Text("${formatDuration(pendingSeconds)} sin clasificar")
+                                TextButton(onClick = { viewModel.openPendingSession(session.id) }) {
+                                    Text("Completar")
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (state.isOnboardingPending) {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("Encuesta inicial pendiente")
+                                TextButton(onClick = onCompleteOnboarding) {
+                                    Text("Completar encuesta")
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -165,6 +165,7 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     teacherIdProvider = {
                         tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
                     },
+                    onboardingStatusProvider = getOnboardingStatus::invoke,
                 )
             }
             val retrospectiveViewModel = remember {
@@ -197,7 +198,12 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     },
                 )
             }
-            MainScreen(homeViewModel, retrospectiveViewModel, historyViewModel)
+            MainScreen(
+                homeViewModel,
+                retrospectiveViewModel,
+                historyViewModel,
+                onCompleteOnboarding = { navController.navigate(Routes.ONBOARDING) },
+            )
         }
     }
 }

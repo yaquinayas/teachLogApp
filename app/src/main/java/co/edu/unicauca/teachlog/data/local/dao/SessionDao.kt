@@ -58,6 +58,13 @@ interface SessionDao {
 
     @Transaction
     @Query(
+        "SELECT * FROM sessions WHERE teacherId = :teacherId AND state = 'COMPLETED' " +
+            "ORDER BY startedAtEpochMillis DESC"
+    )
+    fun observeCompletedSessions(teacherId: String): Flow<List<SessionWithDetails>>
+
+    @Transaction
+    @Query(
         "SELECT * FROM sessions " +
             "WHERE teacherId = :teacherId AND state IN ('STARTED', 'PAUSED') " +
             "ORDER BY startedAtEpochMillis DESC LIMIT 1"

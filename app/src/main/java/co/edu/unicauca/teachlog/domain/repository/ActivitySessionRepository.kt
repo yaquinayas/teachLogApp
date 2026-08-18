@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface ActivitySessionRepository {
     fun observeActiveSession(teacherId: String): Flow<ActivitySession?>
+    fun observePendingClassificationSessions(teacherId: String): Flow<List<ActivitySession>>
 
     suspend fun startLiveSession(
         teacherId: String,

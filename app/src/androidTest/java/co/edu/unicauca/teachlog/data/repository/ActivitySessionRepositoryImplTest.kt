@@ -9,6 +9,7 @@ import co.edu.unicauca.teachlog.domain.repository.SessionDiscardResult
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -194,6 +195,26 @@ class ActivitySessionRepositoryImplTest {
         assertEquals(SessionDiscardResult.CANCELLATION_PENDING, result)
         assertEquals("CANCELLED", database.sessionDao().getSession(session.id.toString())?.session?.state)
         assertEquals(listOf("SessionCancelled"), pending.map { it.eventType })
+    }
+
+    @Test
+    fun completedSessionWithActiveGapIsExposedAsPendingClassification() = runBlocking {
+        val repository = ActivitySessionRepositoryImpl(database)
+        val session = repository.startLiveSession(
+            "teacher-1",
+            ActivityReference(UUID.randomUUID(), "Planeación"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+        repository.completeSession(
+            "teacher-1",
+            session.id,
+            Instant.parse("2026-08-17T14:00:00Z"),
+        )
+        database.sessionDao().deleteSegments(session.id.toString())
+
+        val pending = repository.observePendingClassificationSessions("teacher-1").first()
+
+        assertEquals(listOf(session.id), pending.map { it.id })
     }
 
     @Test

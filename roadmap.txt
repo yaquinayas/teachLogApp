@@ -528,8 +528,11 @@ Trabajo:
 5. ✅ Incorporar descarte con confirmación. Si la sesión tiene `version` remota o
    eventos `SYNCED`, se genera `SessionCancelled`; si nunca fue sincronizada se
    eliminan atómicamente su outbox y sesión local, con cascada a segmentos y pausas.
-6. ⬜ Mostrar en Home la sección Pendientes solo cuando existan elementos.
-7. ⬜ Incluir sesiones sin clasificar, sin finalizar o requisitos de encuesta pendientes.
+6. ✅ Mostrar en Home la sección Pendientes solo cuando existan sesiones
+   completadas sin clasificar o una encuesta pendiente.
+7. ✅ Incluir sesiones sin clasificar con acción Completar, sesiones sin finalizar
+   mediante el bloque de recuperación y el requisito de encuesta con navegación
+   al flujo de onboarding.
 
 Dependencias:
 - Umbral cliente configurable `SESSION_RECOVERY_THRESHOLD_HOURS`, inicialmente 4.
@@ -550,9 +553,9 @@ Elementos por definir:
   una activa creada en otro dispositivo; se recupera la sesión existente.
 
 Criterio de cierre:
-- Reiniciar el proceso no pierde una sesión abierta.
-- La recuperación mantiene los identificadores y timestamps originales.
-- Home muestra pendientes accionables sin crear una sección global adicional.
+- ✅ Reiniciar el proceso no pierde una sesión abierta.
+- ✅ La recuperación mantiene los identificadores y timestamps originales.
+- ✅ Home muestra pendientes accionables sin crear una sección global adicional.
 
 FASE 9 — Perfil y cierre de sesión
 

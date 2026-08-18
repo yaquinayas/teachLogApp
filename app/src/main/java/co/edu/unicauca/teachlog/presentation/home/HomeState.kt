@@ -16,6 +16,8 @@ data class HomeState(
     val isInitializing: Boolean = true,
     val isCheckingActiveSession: Boolean = false,
     val activeSession: ActivitySession? = null,
+    val pendingClassificationSessions: List<ActivitySession> = emptyList(),
+    val isOnboardingPending: Boolean = false,
     val completedSession: ActivitySession? = null,
     val isEditorOpen: Boolean = false,
     val editDraft: SessionEditDraft? = null,
