@@ -374,23 +374,36 @@ Implementar el componente central para revisar, distribuir y corregir el tiempo.
 
 Trabajo:
 1. Mostrar inicio, fin, duración, distribución y tiempo sin clasificar al finalizar.
-2. Permitir guardar sesiones parcial o totalmente sin clasificar.
-3. Crear un editor reutilizable para dividir periodos, asignar actividades, reasignarlas y modificar horarios.
-4. Validar que inicio sea anterior a fin.
-5. Validar que los periodos pertenezcan al rango de la sesión.
-6. Validar que los periodos no se solapen.
+2. ✅ Una sesión finalizada puede conservarse localmente con clasificación
+   pendiente y mantener su borrador, pero el editor no permite confirmar ni
+   enviar una edición hasta que todo periodo activo esté clasificado. Las pausas
+   quedan excluidas.
+3. ✅ Decisión tomada, pendiente de completar implementación: modelo de borrador
+   reutilizable con división, asignación, reasignación y modificación de horarios.
+   Las operaciones y validaciones de dominio están implementadas; faltan Room y UI.
+4. ✅ Validar que inicio sea anterior a fin para sesión, periodos y pausas.
+5. ✅ Validar que los periodos y pausas pertenezcan al rango de la sesión.
+6. ✅ Validar que los periodos no se solapen entre sí ni invadan pausas.
 7. Generar ActivityEdited, ActivityDeleted y SessionEdited según las operaciones realizadas.
 8. Reutilizar el selector de actividades de la fase 4.
-9. Derivar el estado UNCLASSIFIED, PARTIALLY_CLASSIFIED o CLASSIFIED sin persistirlo si el timeline permite calcularlo correctamente.
+9. ✅ Derivar el estado UNCLASSIFIED, PARTIALLY_CLASSIFIED o CLASSIFIED sin
+   persistirlo y bloquear el envío mientras no sea CLASSIFIED.
 
 Elementos por definir:
-- Modelo de borrador y orden de eventos para aplicar múltiples ediciones de forma
-  atómica desde la perspectiva de la UI.
-- Regla de representación de intervalos sin clasificar, dado que ActivityEdited
-  exige activity_definition_id.
-- Comportamiento si un batch de edición se rechaza completo y conservación del
-  borrador para corrección.
-- Precisión temporal y reglas de redondeo mostradas por la interfaz.
+- ✅ Decisión tomada: el borrador se persiste separado de la sesión confirmada.
+  La UI modifica únicamente el borrador y, al guardar, borrador y eventos se
+  escriben en una transacción Room. El backend acepta el batch completo o lo
+  rechaza completo si detecta una anomalía.
+- ✅ Decisión tomada: los intervalos sin clasificar se representan como espacios
+  activos sin segmento, nunca mediante activity_definition_id nulo. Antes de
+  guardar/enviar, todos los periodos activos deben estar cubiertos y clasificados;
+  las pausas se excluyen.
+- ✅ Decisión tomada: si el batch de edición se rechaza, se conserva el borrador,
+  se muestra Requiere revisión y se permite corregir y generar una nueva edición.
+  Solo accepted o ignored para el batch completo confirman la edición.
+- ✅ Decisión tomada: persistencia y contrato usan precisión de segundos. La UI
+  muestra horas y minutos, conserva segundos originales en límites no modificados
+  y fija segundos en 00 cuando el usuario modifica un límite.
 
 Criterio de cierre:
 - Una sesión puede guardarse sin clasificación completa.
