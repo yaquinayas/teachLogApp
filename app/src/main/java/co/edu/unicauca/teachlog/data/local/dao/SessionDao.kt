@@ -45,6 +45,13 @@ interface SessionDao {
         offset: Int,
     ): List<SessionWithDetails>
 
+    @Transaction
+    @Query(
+        "SELECT * FROM sessions WHERE teacherId = :teacherId " +
+            "ORDER BY startedAtEpochMillis DESC"
+    )
+    fun observeHistory(teacherId: String): Flow<List<SessionWithDetails>>
+
     @Query("SELECT COUNT(*) FROM sessions WHERE teacherId = :teacherId")
     suspend fun countByTeacher(teacherId: String): Int
 

@@ -37,6 +37,9 @@ interface PendingEventDao {
     )
     suspend fun getPendingBatchById(teacherId: String, batchId: String): List<PendingEventEntity>
 
+    @Query("SELECT * FROM pending_events WHERE teacherId = :teacherId")
+    fun observeByTeacher(teacherId: String): Flow<List<PendingEventEntity>>
+
     @Query("SELECT syncState FROM pending_events WHERE sessionId = :sessionId")
     fun observeSyncStates(sessionId: String): Flow<List<String>>
 

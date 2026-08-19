@@ -16,15 +16,36 @@ import co.edu.unicauca.teachlog.domain.model.SessionPause
 import co.edu.unicauca.teachlog.domain.model.SessionState
 import co.edu.unicauca.teachlog.domain.model.SessionSyncState
 import co.edu.unicauca.teachlog.domain.repository.SessionHistoryPage
+import co.edu.unicauca.teachlog.domain.repository.LocalSessionHistory
 import co.edu.unicauca.teachlog.domain.repository.SessionHistoryRepository
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 class SessionHistoryRepositoryImpl(
     private val database: TeachLogDatabase,
     private val api: ActivitySessionsApi,
 ) : SessionHistoryRepository {
+    override fun observeLocalHistory(teacherId: String): Flow<LocalSessionHistory> =
+        combine(
+            database.sessionDao().observeHistory(teacherId),
+            database.pendingEventDao().observeByTeacher(teacherId),
+        ) { storedSessions, events ->
+            val statesBySession = events.groupBy { it.sessionId }
+                .mapValues { (_, sessionEvents) ->
+                    sessionEvents.map { it.syncState }.toDisplayState()
+                }
+            val sessions = storedSessions.map { it.toDomain() }
+            LocalSessionHistory(
+                sessions = sessions,
+                syncStates = sessions.associate { session ->
+                    session.id to statesBySession[session.id.toString()]
+                },
+            )
+        }
+
     override suspend fun loadPage(teacherId: String, offset: Int): SessionHistoryPage {
         val remote = try {
             api.getSessions(limit = PAGE_SIZE, offset = offset)

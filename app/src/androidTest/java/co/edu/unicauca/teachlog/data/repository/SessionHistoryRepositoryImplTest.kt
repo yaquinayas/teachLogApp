@@ -12,6 +12,7 @@ import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -20,6 +21,7 @@ import org.junit.runner.RunWith
 import retrofit2.Response
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import co.edu.unicauca.teachlog.domain.model.SessionSyncState
 
 @RunWith(AndroidJUnit4::class)
 class SessionHistoryRepositoryImplTest {
@@ -66,6 +68,50 @@ class SessionHistoryRepositoryImplTest {
         assertEquals("Local", page.sessions.single().segments.single().activity.name)
         assertEquals(null, page.sessions.single().version)
         assertEquals(0, api.detailRequests)
+    }
+
+    @Test
+    fun completedLocalSessionAppearsBeforeBackendSynchronization() = runBlocking {
+        val sessionRepository = ActivitySessionRepositoryImpl(database)
+        val session = sessionRepository.startLiveSession(
+            TEACHER_ID,
+            ActivityReference(UUID.randomUUID(), "Local"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+        sessionRepository.completeSession(
+            TEACHER_ID,
+            session.id,
+            Instant.parse("2026-08-17T14:00:00Z"),
+        )
+        val repository = SessionHistoryRepositoryImpl(database, FakeApi(emptyList()))
+
+        val local = repository.observeLocalHistory(TEACHER_ID).first()
+
+        assertEquals(listOf(session.id), local.sessions.map { it.id })
+        assertEquals(SessionSyncState.PENDING, local.syncStates[session.id])
+    }
+
+    @Test
+    fun localHistoryReflectsOutboxSynchronizationChanges() = runBlocking {
+        val sessionRepository = ActivitySessionRepositoryImpl(database)
+        val session = sessionRepository.startLiveSession(
+            TEACHER_ID,
+            ActivityReference(UUID.randomUUID(), "Local"),
+            Instant.parse("2026-08-17T13:00:00Z"),
+        )
+        sessionRepository.completeSession(
+            TEACHER_ID,
+            session.id,
+            Instant.parse("2026-08-17T14:00:00Z"),
+        )
+        val repository = SessionHistoryRepositoryImpl(database, FakeApi(emptyList()))
+        val eventIds = database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).map { it.id }
+
+        database.pendingEventDao().markSynced(eventIds)
+        val synchronized = repository.observeLocalHistory(TEACHER_ID)
+            .first { it.syncStates[session.id] == SessionSyncState.SYNCED }
+
+        assertEquals(SessionSyncState.SYNCED, synchronized.syncStates[session.id])
     }
 
     private class FakeApi(

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 
 class HistoryViewModel(
     private val repository: SessionHistoryRepository,
@@ -27,8 +28,12 @@ class HistoryViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(HistoryState())
     val state: StateFlow<HistoryState> = _state
+    private var localHistoryJob: Job? = null
 
-    init { load(reset = true) }
+    fun onVisible() {
+        observeLocalHistory()
+        load(reset = true)
+    }
 
     fun retry() = load(reset = true)
     fun loadMore() {
@@ -176,6 +181,28 @@ class HistoryViewModel(
             runCatching { editRepository.saveDraft(teacher, draft) }.onSuccess {
                 _state.update { state ->
                     state.copy(editorDraft = if (close) null else state.editorDraft)
+                }
+            }
+        }
+    }
+
+    private fun observeLocalHistory() {
+        if (localHistoryJob != null) return
+        localHistoryJob = viewModelScope.launch {
+            val teacher = teacherIdProvider()
+            if (teacher == null) {
+                _state.update {
+                    it.copy(isLoading = false, message = "No fue posible identificar al usuario.")
+                }
+                return@launch
+            }
+            repository.observeLocalHistory(teacher).collect { local ->
+                _state.update {
+                    it.copy(
+                        sessions = local.sessions,
+                        syncStates = local.syncStates,
+                        isLoading = false,
+                    )
                 }
             }
         }
