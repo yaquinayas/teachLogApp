@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="TeachLog">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-08-18T02:30:20.005030Z">
+        <DropdownSelection timestamp="2026-08-27T22:24:42.470886Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="LocalEmulator" identifier="path=/Users/yefersonquinayas/.android/avd/Medium_Phone.avd" />
+              <DeviceId pluginId="PhysicalDevice" identifier="serial=xwfmqcovae85gefe" />
             </handle>
           </Target>
         </DropdownSelection>

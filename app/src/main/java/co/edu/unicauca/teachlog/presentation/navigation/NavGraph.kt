@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.*
 import co.edu.unicauca.teachlog.core.auth.JwtClaimsReader
 import co.edu.unicauca.teachlog.core.datastore.OnboardingDataStore
+import co.edu.unicauca.teachlog.core.datastore.HealthConnectDataStore
 import co.edu.unicauca.teachlog.core.datastore.TokenDataStore
 import co.edu.unicauca.teachlog.core.network.ServiceFactory
 import co.edu.unicauca.teachlog.data.repository.FormsRepositoryImpl
@@ -44,6 +45,8 @@ import co.edu.unicauca.teachlog.presentation.profile.ProfileViewModel
 import co.edu.unicauca.teachlog.presentation.suggestion.SuggestionViewModel
 import co.edu.unicauca.teachlog.data.repository.ActivitySuggestionRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.TeachingContextRepositoryImpl
+import co.edu.unicauca.teachlog.data.repository.HealthConnectRepositoryImpl
+import co.edu.unicauca.teachlog.presentation.health.HealthConnectViewModel
 
 
 @Composable
@@ -222,6 +225,15 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     eventSyncScheduler = WorkManagerEventSyncScheduler(context),
                 )
             }
+            val healthConnectViewModel = remember {
+                HealthConnectViewModel(
+                    teacherIdProvider = {
+                        tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
+                    },
+                    repository = HealthConnectRepositoryImpl(context),
+                    dataStore = HealthConnectDataStore(context),
+                )
+            }
             val suggestionViewModel = remember {
                 SuggestionViewModel(
                     repository = ActivitySuggestionRepositoryImpl(
@@ -242,6 +254,7 @@ fun AppNavGraph(viewModel: LoginViewModel){
                 retrospectiveViewModel,
                 historyViewModel,
                 profileViewModel,
+                healthConnectViewModel,
                 suggestionViewModel,
                 onCompleteOnboarding = { navController.navigate(Routes.ONBOARDING) },
                 onLoggedOut = {

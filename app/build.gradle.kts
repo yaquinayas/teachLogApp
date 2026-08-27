@@ -21,6 +21,14 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val wearableBaseUrl = providers.gradleProperty("WEARABLE_BASE_URL")
+            .orElse("http://10.0.2.2:8084/")
+            .get()
+        buildConfigField("String", "WEARABLE_BASE_URL", "\"$wearableBaseUrl\"")
+        val localServicesHost = providers.gradleProperty("LOCAL_SERVICES_HOST")
+            .orElse("10.0.2.2")
+            .get()
+        buildConfigField("String", "LOCAL_SERVICES_HOST", "\"$localServicesHost\"")
     }
 
     buildTypes {
@@ -38,6 +46,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -48,6 +57,7 @@ ksp {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -57,6 +67,7 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.health.connect.client)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

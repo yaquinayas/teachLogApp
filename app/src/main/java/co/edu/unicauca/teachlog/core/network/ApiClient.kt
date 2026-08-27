@@ -1,5 +1,6 @@
 package co.edu.unicauca.teachlog.core.network
 
+import co.edu.unicauca.teachlog.BuildConfig
 import co.edu.unicauca.teachlog.core.datastore.TokenDataStore
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlinx.serialization.json.Json
@@ -16,24 +17,7 @@ object ApiClient {//http://10.0.2.2
     private const val PORT_TRACKING = "8082"
     lateinit var tokenStore : TokenDataStore
 
-    private fun getBaseUrl(): String {
-        return if (isEmulator()){
-            "http://10.0.2.2"
-        } else {//"http://192.168.1.8"
-            "http://10.0.2.2"
-        }
-    }
-    private fun isEmulator():Boolean {
-        return (android.os.Build.FINGERPRINT.startsWith("generic")
-                || android.os.Build.FINGERPRINT.contains("vbox")
-                || android.os.Build.MODEL.contains("Emulator")
-                || android.os.Build.MODEL.contains("Android SDK built for x86")
-                || android.os.Build.MANUFACTURER.contains("Genymotion")
-                || android.os.Build.BRAND.startsWith("generic")
-                || android.os.Build.DEVICE.startsWith("generic")
-                || "google_sdk" == android.os.Build.PRODUCT)
-
-    }
+    private fun getBaseUrl(): String = "http://${BuildConfig.LOCAL_SERVICES_HOST}"
 
 
     fun init(tokenDataStore: TokenDataStore){
@@ -69,6 +53,17 @@ object ApiClient {//http://10.0.2.2
             .build()
     }
 
+    private val healthAuthenticatedClient by lazy {
+        OkHttpClient.Builder()
+            .addInterceptor(AuthInterceptor(tokenStore))
+            .authenticator(
+                TokenAuthenticator(tokenStore) {
+                    authRetrofit.create(co.edu.unicauca.teachlog.data.remote.api.AuthApi::class.java)
+                }
+            )
+            .build()
+    }
+
 
     val authRetrofit: Retrofit by lazy {
         Retrofit.Builder()//cambiar getBaseUrl por baseURL
@@ -94,6 +89,16 @@ object ApiClient {//http://10.0.2.2
         Retrofit.Builder()
             .baseUrl(getBaseUrl()+":"+PORT_TRACKING+"/")
             .client(authenticatedClient)
+            .addConverterFactory(
+                json.asConverterFactory("application/json".toMediaType())
+            )
+            .build()
+    }
+
+    val healthRetrofit: Retrofit by lazy {
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.WEARABLE_BASE_URL)
+            .client(healthAuthenticatedClient)
             .addConverterFactory(
                 json.asConverterFactory("application/json".toMediaType())
             )

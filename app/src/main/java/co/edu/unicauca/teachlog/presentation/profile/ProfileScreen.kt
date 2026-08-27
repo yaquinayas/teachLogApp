@@ -26,15 +26,21 @@ import co.edu.unicauca.teachlog.domain.model.OnboardingStatus
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel,
+    onOpenHealthConnect: () -> Unit,
     onLoggedOut: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
-    ProfileContent(state, onLogout = { viewModel.logout(onLoggedOut) })
+    ProfileContent(
+        state = state,
+        onOpenHealthConnect = onOpenHealthConnect,
+        onLogout = { viewModel.logout(onLoggedOut) },
+    )
 }
 
 @Composable
 fun ProfileContent(
     state: ProfileState,
+    onOpenHealthConnect: () -> Unit = {},
     onLogout: () -> Unit,
 ) {
     var showConfirmation by remember { mutableStateOf(false) }
@@ -57,6 +63,11 @@ fun ProfileContent(
                     null -> "No disponible"
                 }
             )
+            Text("Datos de salud", style = MaterialTheme.typography.labelLarge)
+            OutlinedButton(
+                onClick = onOpenHealthConnect,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Configurar Health Connect") }
             OutlinedButton(
                 onClick = { showConfirmation = true },
                 enabled = !state.isLoggingOut,

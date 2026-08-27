@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import co.edu.unicauca.teachlog.presentation.history.HistoryScreen
 import co.edu.unicauca.teachlog.presentation.history.HistoryViewModel
+import co.edu.unicauca.teachlog.presentation.health.HealthConnectScreen
+import co.edu.unicauca.teachlog.presentation.health.HealthConnectViewModel
 import co.edu.unicauca.teachlog.presentation.home.HomeScreen
 import co.edu.unicauca.teachlog.presentation.navigation.Routes
 import co.edu.unicauca.teachlog.presentation.profile.ProfileScreen
@@ -39,6 +41,7 @@ fun MainScreen(
     retrospectiveViewModel: RetrospectiveViewModel,
     historyViewModel: HistoryViewModel,
     profileViewModel: ProfileViewModel,
+    healthConnectViewModel: HealthConnectViewModel,
     suggestionViewModel: SuggestionViewModel,
     onCompleteOnboarding: () -> Unit,
     onLoggedOut: () -> Unit,
@@ -46,6 +49,15 @@ fun MainScreen(
     var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
     var isRetrospectiveOpen by rememberSaveable { mutableStateOf(false) }
     var isSuggestionOpen by rememberSaveable { mutableStateOf(false) }
+    var isHealthConnectOpen by rememberSaveable { mutableStateOf(false) }
+
+    if (isHealthConnectOpen) {
+        HealthConnectScreen(
+            viewModel = healthConnectViewModel,
+            onBack = { isHealthConnectOpen = false },
+        )
+        return
+    }
 
     if (isSuggestionOpen) {
         SuggestionScreen(suggestionViewModel) { isSuggestionOpen = false }
@@ -81,7 +93,11 @@ fun MainScreen(
                     historyViewModel,
                     onSuggestActivity = { isSuggestionOpen = true },
                 )
-                Routes.PROFILE -> ProfileScreen(profileViewModel, onLoggedOut)
+                Routes.PROFILE -> ProfileScreen(
+                    viewModel = profileViewModel,
+                    onOpenHealthConnect = { isHealthConnectOpen = true },
+                    onLoggedOut = onLoggedOut,
+                )
                 else -> HomeScreen(
                     homeViewModel,
                     onRegisterPastActivity = { isRetrospectiveOpen = true },
