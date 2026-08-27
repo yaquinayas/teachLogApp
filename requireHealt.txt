@@ -2,6 +2,7 @@ REQUISITOS APP MÓVIL — INTEGRACIÓN HEALTH CONNECT
 ===================================================
 
 Estado: contrato MVP para Wearable Data Service.
+El backend objetivo corre en el puerto 8084
 Backend objetivo: POST /health-data/batch.
 Tipos iniciales: HEART_RATE y STEPS.
 
