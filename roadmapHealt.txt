@@ -352,7 +352,25 @@ Dependencias: HC-3, contrato y ambiente de HC-0.
 
 
 SPRINT HC-6 — CARGA INICIAL
-Estado: PENDIENTE
+Estado: EN PROGRESO
+
+Implementado 2026-08-27:
+- Worker reanudable por docente con restricción de red.
+- Carga histórica independiente según permisos concedidos para HEART_RATE y
+  STEPS.
+- Operaciones iniciales asociadas al ChangesToken reservado.
+- Confirmación transaccional del token únicamente cuando su outbox queda vacía.
+- Reintento de una lectura inicial interrumpida sin conservar un estado parcial
+  como completado.
+- Prueba Room instrumentada de bloqueo y confirmación del token.
+- Validación física completa en Redmi Note 8 Pro: 718 HEART_RATE y 146 STEPS
+  encolados; 864 operaciones confirmadas por backend, 0 bloqueadas y 2 tokens
+  confirmados.
+- Corregida la terminación de paginación para proveedores que devuelven
+  `pageToken` vacío en lugar de nulo.
+
+Pendiente para cierre:
+- Procesar los cambios posteriores al token reservado.
 
 Alcance:
 - Reservar y persistir un ChangesToken por tipo antes de leer historia.
@@ -373,7 +391,24 @@ Dependencias: HC-2, HC-4, HC-5.
 
 
 SPRINT HC-7 — SINCRONIZACIÓN INCREMENTAL AUTOMÁTICA
-Estado: PENDIENTE
+Estado: EN PROGRESO
+
+Implementado 2026-08-27:
+- Trabajo inmediato único y trabajo periódico cada una hora.
+- Restricción de red y backoff exponencial.
+- Activar programa ambos trabajos; pausar y cerrar sesión los cancelan sin borrar
+  configuración, tokens ni outbox.
+- Exclusión mutua dentro del proceso y retraso inicial del trabajo periódico para
+  impedir dos cargas simultáneas.
+- Logcat debug sanitizado con etapas y cantidades, sin JWT, payloads ni ids.
+- Tiempo límite recuperable para evitar que una lectura bloquee el Worker de
+  forma indefinida.
+- Ejecución inicial física completada con envío autenticado de 864 operaciones y
+  confirmación coherente de toda la respuesta.
+
+Pendiente para cierre:
+- Implementar y validar `getChanges` hasta `hasMore=false` por tipo.
+- Validar una ejecución física incremental con UPSERT y DELETE.
 
 Alcance:
 - Crear trabajo periódico único con WorkManager, restricción de red y frecuencia

@@ -7,4 +7,5 @@ data class HealthInitialReadResult(
 
 interface HealthDataRepository {
     suspend fun enqueueInitialRead(teacherId: String): HealthInitialReadResult
+    suspend fun confirmCompletedInitialReads(teacherId: String): Int
 }

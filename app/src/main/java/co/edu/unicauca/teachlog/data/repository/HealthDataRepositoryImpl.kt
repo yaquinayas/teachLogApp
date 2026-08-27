@@ -4,6 +4,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.time.TimeRangeFilter
@@ -23,25 +24,32 @@ class HealthDataRepositoryImpl(
     private val database: TeachLogDatabase,
     private val client: HealthConnectClient,
     private val now: () -> Instant = Instant::now,
+    private val debugLog: (String) -> Unit = {},
 ) : HealthDataRepository {
     private val dao = database.healthSyncDao()
     private val json = Json { encodeDefaults = true; explicitNulls = true }
 
     override suspend fun enqueueInitialRead(teacherId: String): HealthInitialReadResult {
-        val heartRate = enqueueTypeIfNeeded(
+        val granted = client.permissionController.getGrantedPermissions()
+        val heartRate = if (HEART_RATE_PERMISSION in granted) enqueueTypeIfNeeded(
             teacherId = teacherId,
             dataType = HEART_RATE,
             recordClass = HeartRateRecord::class,
             mapper = HealthConnectRecordMapper::heartRate,
-        )
-        val steps = enqueueTypeIfNeeded(
+        ) else 0
+        val steps = if (STEPS_PERMISSION in granted) enqueueTypeIfNeeded(
             teacherId = teacherId,
             dataType = STEPS,
             recordClass = StepsRecord::class,
             mapper = HealthConnectRecordMapper::steps,
-        )
+        ) else 0
         return HealthInitialReadResult(heartRate, steps)
     }
+
+    override suspend fun confirmCompletedInitialReads(teacherId: String): Int =
+        listOf(HEART_RATE, STEPS).count { dataType ->
+            dao.confirmPendingTokenIfComplete(teacherId, dataType, now().toEpochMilli())
+        }
 
     private suspend fun <T : Record> enqueueTypeIfNeeded(
         teacherId: String,
@@ -49,30 +57,41 @@ class HealthDataRepositoryImpl(
         recordClass: kotlin.reflect.KClass<T>,
         mapper: (T) -> HealthOperationDto,
     ): Int {
-        if (dao.getState(teacherId, dataType) != null) return 0
+        val currentState = dao.getState(teacherId, dataType)
+        if (currentState?.initialSyncComplete == true) return 0
+        if (currentState != null) dao.discardIncompleteInitialRead(teacherId, dataType)
+        debugLog("$dataType: reservando token")
         val token = client.getChangesToken(ChangesTokenRequest(setOf(recordClass)))
+        debugLog("$dataType: token reservado")
         dao.upsertState(newState(teacherId, dataType, token))
 
         val end = now()
         val start = end.minus(HISTORY_DAYS, ChronoUnit.DAYS)
         var pageToken: String? = null
         var count = 0
-        do {
-            val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = recordClass,
-                    timeRangeFilter = TimeRangeFilter.between(start, end),
-                    pageSize = PAGE_SIZE,
-                    pageToken = pageToken,
+        try {
+            do {
+                debugLog("$dataType: leyendo página")
+                val response = client.readRecords(
+                    ReadRecordsRequest(
+                        recordType = recordClass,
+                        timeRangeFilter = TimeRangeFilter.between(start, end),
+                        pageSize = PAGE_SIZE,
+                        pageToken = pageToken,
+                    )
                 )
-            )
-            val operations = response.records
-                .filter { it.metadata.dataOrigin.packageName in ALLOWED_ORIGINS }
-                .map { record -> outbox(teacherId, dataType, mapper(record)) }
-            if (operations.isNotEmpty()) dao.upsertOperations(operations)
-            count += operations.size
-            pageToken = response.pageToken
-        } while (pageToken != null)
+                val operations = response.records
+                    .filter { it.metadata.dataOrigin.packageName in ALLOWED_ORIGINS }
+                    .map { record -> outbox(teacherId, dataType, token, mapper(record)) }
+                if (operations.isNotEmpty()) dao.upsertOperations(operations)
+                count += operations.size
+                debugLog("$dataType: página encolada=${operations.size}")
+                pageToken = response.pageToken
+            } while (!pageToken.isNullOrBlank())
+        } catch (error: Exception) {
+            dao.deleteIncompleteInitialState(teacherId, dataType)
+            throw error
+        }
         return count
     }
 
@@ -90,6 +109,7 @@ class HealthDataRepositoryImpl(
     private fun outbox(
         teacherId: String,
         dataType: String,
+        pendingChangesToken: String,
         operation: HealthOperationDto,
     ): HealthOutboxEntity {
         val recordId = operation.record?.get("health_connect_record_id")
@@ -101,7 +121,7 @@ class HealthDataRepositoryImpl(
             operation = operation.operation,
             healthConnectRecordId = recordId,
             payloadJson = json.encodeToString(operation),
-            pendingChangesToken = null,
+            pendingChangesToken = pendingChangesToken,
             syncState = "PENDING",
             attemptCount = 0,
             createdAtEpochMillis = now().toEpochMilli(),
@@ -115,6 +135,8 @@ class HealthDataRepositoryImpl(
         const val STEPS = "STEPS"
         const val HISTORY_DAYS = 30L
         const val PAGE_SIZE = 1000
+        val HEART_RATE_PERMISSION = HealthPermission.getReadPermission(HeartRateRecord::class)
+        val STEPS_PERMISSION = HealthPermission.getReadPermission(StepsRecord::class)
         val ALLOWED_ORIGINS = setOf(
             "com.huami.watch.hmwatchmanager",
             "com.xiaomi.wearable",

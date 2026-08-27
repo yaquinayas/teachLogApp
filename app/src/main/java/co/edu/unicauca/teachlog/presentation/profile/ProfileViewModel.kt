@@ -6,6 +6,7 @@ import co.edu.unicauca.teachlog.core.auth.JwtClaimsReader
 import co.edu.unicauca.teachlog.domain.model.OnboardingStatus
 import co.edu.unicauca.teachlog.domain.repository.EventSyncRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
+import co.edu.unicauca.teachlog.domain.repository.HealthSyncScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -17,6 +18,7 @@ class ProfileViewModel(
     private val onboardingStatusProvider: suspend () -> OnboardingStatus,
     private val eventSyncRepository: EventSyncRepository,
     private val eventSyncScheduler: EventSyncScheduler,
+    private val healthSyncScheduler: HealthSyncScheduler,
     private val claimsReader: JwtClaimsReader = JwtClaimsReader(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProfileState())
@@ -46,6 +48,7 @@ class ProfileViewModel(
             if (teacher != null) {
                 runCatching { syncUntilNoProgress(teacher) }
                 eventSyncScheduler.cancelSync(teacher)
+                healthSyncScheduler.cancel(teacher)
             }
             clearCredentials()
             _state.update { it.copy(isLoggingOut = false) }

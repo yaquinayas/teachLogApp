@@ -24,6 +24,7 @@ import co.edu.unicauca.teachlog.data.repository.SessionEditDraftRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.RetrospectiveDraftRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.SessionHistoryRepositoryImpl
 import co.edu.unicauca.teachlog.data.sync.WorkManagerEventSyncScheduler
+import co.edu.unicauca.teachlog.data.sync.WorkManagerHealthSyncScheduler
 import co.edu.unicauca.teachlog.data.repository.OnboardingRepositoryImpl
 import co.edu.unicauca.teachlog.domain.usecase.CompleteOnboardingUseCase
 import co.edu.unicauca.teachlog.domain.usecase.GetTodayFormUseCase
@@ -223,6 +224,7 @@ fun AppNavGraph(viewModel: LoginViewModel){
                         api = ServiceFactory.provideTrackingEventsApi(),
                     ),
                     eventSyncScheduler = WorkManagerEventSyncScheduler(context),
+                    healthSyncScheduler = WorkManagerHealthSyncScheduler(context),
                 )
             }
             val healthConnectViewModel = remember {
@@ -232,6 +234,7 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     },
                     repository = HealthConnectRepositoryImpl(context),
                     dataStore = HealthConnectDataStore(context),
+                    syncScheduler = WorkManagerHealthSyncScheduler(context),
                 )
             }
             val suggestionViewModel = remember {

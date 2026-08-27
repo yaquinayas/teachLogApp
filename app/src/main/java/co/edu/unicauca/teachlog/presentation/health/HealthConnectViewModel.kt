@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import co.edu.unicauca.teachlog.core.datastore.HealthConnectDataStore
 import co.edu.unicauca.teachlog.domain.model.HealthConnectAvailability
 import co.edu.unicauca.teachlog.domain.repository.HealthConnectRepository
+import co.edu.unicauca.teachlog.domain.repository.HealthSyncScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -14,10 +15,12 @@ class HealthConnectViewModel(
     private val teacherIdProvider: suspend () -> String?,
     private val repository: HealthConnectRepository,
     private val dataStore: HealthConnectDataStore,
+    private val syncScheduler: HealthSyncScheduler,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HealthConnectState())
     val state: StateFlow<HealthConnectState> = _state
     private var teacherId: String? = null
+    private var schedulerInitialized = false
 
     init { refresh() }
 
@@ -31,6 +34,10 @@ class HealthConnectViewModel(
             val enabled = dataStore.isEnabled(teacher)
             runCatching { repository.getAccess() }
                 .onSuccess { access ->
+                    if (enabled && !schedulerInitialized) {
+                        syncScheduler.schedule(teacher)
+                        schedulerInitialized = true
+                    }
                     _state.value = HealthConnectState(
                         isLoading = false,
                         isEnabled = enabled,
@@ -57,6 +64,13 @@ class HealthConnectViewModel(
         viewModelScope.launch {
             val teacher = teacherId ?: return@launch
             dataStore.setEnabled(teacher, enabled)
+            if (enabled) {
+                syncScheduler.schedule(teacher)
+                schedulerInitialized = true
+            } else {
+                syncScheduler.cancel(teacher)
+                schedulerInitialized = false
+            }
             _state.update { it.copy(isEnabled = enabled, message = null) }
             if (enabled) {
                 val access = _state.value.access

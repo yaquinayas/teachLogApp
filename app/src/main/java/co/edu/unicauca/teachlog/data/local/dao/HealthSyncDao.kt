@@ -52,6 +52,32 @@ interface HealthSyncDao {
     )
     suspend fun markBlocked(id: String, reason: String, attemptedAt: Long)
 
+    @Query(
+        "UPDATE health_sync_states SET confirmedChangesToken = :token, " +
+            "pendingChangesToken = NULL, initialSyncComplete = 1, " +
+            "lastSuccessfulSyncEpochMillis = :confirmedAt, lastError = NULL " +
+            "WHERE teacherId = :teacherId AND dataType = :dataType " +
+            "AND pendingChangesToken = :token"
+    )
+    suspend fun markPendingTokenConfirmed(
+        teacherId: String,
+        dataType: String,
+        token: String,
+        confirmedAt: Long,
+    )
+
+    @Query(
+        "DELETE FROM health_sync_states WHERE teacherId = :teacherId " +
+            "AND dataType = :dataType AND initialSyncComplete = 0"
+    )
+    suspend fun deleteIncompleteInitialState(teacherId: String, dataType: String)
+
+    @Query(
+        "DELETE FROM health_outbox WHERE teacherId = :teacherId AND dataType = :dataType " +
+            "AND pendingChangesToken = :token"
+    )
+    suspend fun deleteOperationsForToken(teacherId: String, dataType: String, token: String)
+
     @Transaction
     suspend fun enqueueWithPendingToken(
         state: HealthSyncStateEntity,
@@ -59,5 +85,27 @@ interface HealthSyncDao {
     ) {
         upsertState(state)
         if (operations.isNotEmpty()) upsertOperations(operations)
+    }
+
+    @Transaction
+    suspend fun confirmPendingTokenIfComplete(
+        teacherId: String,
+        dataType: String,
+        confirmedAt: Long,
+    ): Boolean {
+        val token = getState(teacherId, dataType)?.pendingChangesToken ?: return false
+        if (countUnconfirmedForToken(teacherId, dataType, token) != 0) return false
+        markPendingTokenConfirmed(teacherId, dataType, token, confirmedAt)
+        return true
+    }
+
+    @Transaction
+    suspend fun discardIncompleteInitialRead(teacherId: String, dataType: String) {
+        val state = getState(teacherId, dataType) ?: return
+        if (state.initialSyncComplete) return
+        state.pendingChangesToken?.let { token ->
+            deleteOperationsForToken(teacherId, dataType, token)
+        }
+        deleteIncompleteInitialState(teacherId, dataType)
     }
 }
