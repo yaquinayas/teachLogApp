@@ -1,0 +1,577 @@
+ROADMAP DE INTEGRACIÓN HEALTH CONNECT — TEACHLOG
+Actualizado: 2026-08-27
+
+1. OBJETIVO Y FUENTE DE VERDAD
+
+Documento contractual:
+- requireHealt.txt: contrato MVP entre la aplicación Android y Wearable Data
+  Service.
+
+Objetivo:
+- Leer HEART_RATE y STEPS originales desde Health Connect.
+- Persistir localmente cada UPSERT y DELETE antes de enviarlo.
+- Sincronizar mediante POST /health-data/batch sin agregar, corregir ni
+  correlacionar los registros.
+- Mantener esta integración separada del registro de actividades docentes.
+
+Decisión de alcance:
+- Health Connect deja de estar únicamente como evolución futura y se implementa
+  como un MVP independiente del roadmap principal.
+- Esta decisión no modifica el modelo ActivitySession ni relaciona datos de
+  salud con sesiones docentes.
+- No se solicitarán permisos WRITE.
+
+
+2. VALIDACIÓN DEL ESTADO ACTUAL
+
+Estado comprobado:
+- minSdk 28 y targetSdk 36 son compatibles con el requisito base de Health
+  Connect, sujeto a disponibilidad del proveedor y Google Play Services.
+- No existe todavía dependencia de Health Connect.
+- AndroidManifest.xml solo declara INTERNET.
+- Perfil muestra actualmente identidad, estado de encuesta y cierre de sesión.
+- No existen tablas, repositorios, casos de uso, workers ni cliente HTTP para
+  Wearable Data Service.
+- El flujo de refresh del JWT existente puede reutilizarse para el nuevo
+  servicio, manteniendo la regla de un solo reintento ante HTTP 401.
+
+Restricción de plataforma:
+- Android 14 o superior integra Health Connect en el sistema.
+- Android 13 o inferior requiere la aplicación Health Connect instalada y
+  actualizada desde Google Play.
+- Los perfiles de trabajo no son compatibles con las APIs de Health Connect.
+
+Decisiones confirmadas:
+- La carga histórica inicial abarcará 30 días.
+- El MVP ejecutará sincronización automática mediante WorkManager con frecuencia
+  objetivo configurable entre 1 y 4 horas y restricción de red.
+- En builds debug cada ejecución registrará mensajes de diagnóstico en Logcat;
+  estos mensajes no se mostrarán al usuario ni contendrán datos de salud o JWT.
+- Existirá un interruptor general, con permisos y estado independientes para
+  Frecuencia cardíaca y Pasos.
+- Al cerrar sesión se conservarán configuración, tokens y outbox, aislados por
+  teacher_id, para reanudar si el mismo docente vuelve a autenticarse.
+- Desactivar la integración solo pausará lecturas y envíos. Se conservarán
+  permisos, configuración, tokens y outbox.
+- Los orígenes iniciales de prueba serán Zepp
+  (`com.huami.watch.hmwatchmanager`) y Mi Fitness (`com.xiaomi.wearable`). La
+  lista se mantendrá configurable para agregar Zepp Life
+  (`com.xiaomi.hm.health`) u otros data origins posteriormente.
+- La URL local de Wearable Data Service será configurable por build debug:
+  `http://10.0.2.2:8084` para emulador o `http://<IP_LAN_DEL_EQUIPO>:8084`
+  para un celular físico conectado a la misma red.
+- La app enviará únicamente el access token actual como Bearer. Wearable Data
+  Service decodificará el token y validará internamente el docente y permisos.
+
+
+3. DECISIONES DE UX
+
+Punto de entrada:
+- Agregar en Perfil una sección denominada “Health Connect”.
+- Abrir desde allí una vista dedicada de configuración y estado.
+- No solicitar permisos al abrir la aplicación ni al abrir Perfil.
+- Solicitar permisos únicamente cuando el usuario active explícitamente la
+  integración o habilite un tipo de dato.
+
+Contenido mínimo de la vista:
+- Disponibilidad de Health Connect: disponible, requiere instalación o
+  actualización, o no compatible.
+- Interruptor general “Sincronizar con Health Connect”.
+- Estado individual de Frecuencia cardíaca y Pasos.
+- Acción para conceder los permisos faltantes.
+- Acción “Administrar acceso” que abra los ajustes de Health Connect.
+- Fecha y resultado de la última sincronización.
+- Acceso a la justificación de uso y política de privacidad.
+- Estado discreto cuando existan datos pendientes de envío.
+
+Comportamiento:
+- Desactivar la integración detiene lecturas y trabajos futuros, pero no revoca
+  permisos silenciosamente.
+- La revocación de un tipo detiene solo ese tipo y conserva el funcionamiento
+  del otro.
+- Un permiso denegado no bloquea el uso normal de TeachLog.
+- La UI no mostrará errores HTTP ni detalles internos de ChangesToken/outbox.
+
+
+4. ARQUITECTURA PREVISTA
+
+Mantener Clean Architecture:
+
+presentation
+- Estado de disponibilidad, permisos, activación y sincronización.
+- Entrada desde Perfil y pantalla dedicada.
+
+domain
+- Puertos para disponibilidad, permisos, lectura y sincronización.
+- Casos de uso de activación, programación y consulta de estado.
+- Modelos independientes de HEART_RATE y STEPS.
+
+data
+- Adaptador Health Connect.
+- Persistencia Room de configuración, tokens y outbox de salud.
+- Cliente HTTP de Wearable Data Service.
+- Worker de sincronización incremental.
+
+Separación obligatoria:
+- No reutilizar la outbox de eventos docentes como si fueran el mismo contrato.
+- Aislar configuración, tokens y operaciones por teacher_id y data_type.
+- No enviar teacher_id en POST /health-data/batch; el backend lo obtiene de sub.
+
+
+5. SPRINTS
+
+SPRINT HC-0 — CIERRE DE DECISIONES Y CONTRATO
+Estado: PENDIENTE
+
+Alcance:
+- Resolver las preguntas registradas en la sección 7.
+- Definir `WEARABLE_BASE_URL` mediante configuración del build: usar
+  `http://10.0.2.2:8084` en emulador o la IP LAN del equipo en celular físico.
+- Dejar la URL futura de Cloud Run pendiente en la configuración de release.
+- Confirmar que Wearable Data Service acepta el access token actual sin cambios
+  adicionales en el cliente Android.
+- Definir textos de consentimiento, justificación y política de privacidad.
+
+Criterio de cierre:
+- Todas las decisiones bloqueantes están documentadas.
+- El contrato backend tiene ejemplos válidos para éxito y errores.
+- Existe un ambiente backend disponible para pruebas de integración.
+
+Dependencias: ninguna.
+
+
+SPRINT HC-1 — BASE TÉCNICA Y DISPONIBILIDAD
+Estado: EN PROGRESO
+
+Implementado 2026-08-27:
+- Dependencia `androidx.health.connect:connect-client:1.2.0-alpha06`, que incluye
+  los certificados actualizados del proveedor para Android anterior a 14.
+- Toolchain actualizada a AGP 9.1.1 y compileSdk 37; minSdk 28 y targetSdk 36 se
+  mantienen sin cambios.
+- Permisos de lectura para HEART_RATE, STEPS y lectura en segundo plano.
+- Visibilidad declarada para el paquete y servicio del proveedor en Android 11.
+- Detección de disponibilidad y Feature Availability.
+- Justificación registrada en el manifiesto para Health Connect.
+- Compilación verificada e instalación validada en Redmi Note 8 Pro con API 30.
+
+Pendiente para cierre:
+- Acción de instalación o actualización cuando el proveedor lo requiera.
+
+Alcance:
+- Incorporar la dependencia oficial de Health Connect.
+- Declarar únicamente permisos READ_HEART_RATE y READ_STEPS.
+- Configurar el proveedor y la justificación de permisos exigida por la
+  plataforma.
+- Implementar el adaptador de disponibilidad.
+- Distinguir disponible, requiere instalación/actualización y no compatible.
+- Verificar las capacidades de lectura histórica y en segundo plano mediante
+  Feature Availability antes de solicitar permisos opcionales.
+
+Criterio de cierre:
+- La app compila desde API 28 hasta target 36.
+- La disponibilidad se resuelve sin solicitar permisos.
+- Un dispositivo sin proveedor recibe una acción válida de instalación o
+  actualización.
+- No se afecta Login, onboarding, tracking, historial ni Perfil actual.
+
+Dependencias: HC-0.
+
+
+SPRINT HC-2 — CONFIGURACIÓN EN PERFIL Y PERMISOS
+Estado: EN PROGRESO
+
+Implementado 2026-08-27:
+- Entrada “Configurar Health Connect” desde Perfil.
+- Pantalla con disponibilidad, activación, permisos por tipo y administración de
+  acceso.
+- Solicitud contextual de permisos y actualización al recuperar el foco.
+- Activación o pausa persistida y aislada por teacher_id.
+- Texto inicial de finalidad y privacidad.
+
+Pendiente para cierre:
+- Vincular activación y pausa con la programación/cancelación de WorkManager.
+- Mostrar estado real de outbox y última sincronización después de HC-3/HC-7.
+
+Alcance:
+- Agregar la entrada Health Connect en Perfil.
+- Crear la pantalla de configuración descrita en la sección 3.
+- Solicitar de forma contextual los permisos de HEART_RATE y STEPS.
+- Consultar permisos concedidos cada vez que la pantalla recupere el foco.
+- Implementar “Administrar acceso”.
+- Manejar denegación, cancelación repetida y revocación externa.
+- Persistir la decisión del usuario de activar o pausar la sincronización.
+
+Criterio de cierre:
+- Abrir Perfil no dispara solicitudes de permisos.
+- Cada tipo refleja su permiso real.
+- La revocación detiene la lectura afectada.
+- La app sigue operativa si se deniegan todos los permisos.
+- La UI diferencia permiso, disponibilidad y activación de sincronización.
+
+Dependencias: HC-1.
+
+
+SPRINT HC-3 — PERSISTENCIA LOCAL DE SALUD
+Estado: EN PROGRESO
+
+Implementado 2026-08-27:
+- Room versión 10 con tablas `health_outbox` y `health_sync_states`.
+- Operaciones aisladas por teacher_id, data_type, record id y operación.
+- Tokens confirmados y pendientes independientes para HEART_RATE y STEPS.
+- Payload completo y estado de error persistentes.
+- Inserción transaccional de operaciones asociadas a un token pendiente.
+
+Pendiente para cierre:
+- Confirmación transaccional del token después de aceptar toda su outbox.
+- Pruebas instrumentadas de persistencia y aislamiento entre docentes.
+
+Alcance:
+- Definir entidades Room para configuración, estado por tipo, ChangesToken
+  confirmado, token pendiente y operaciones UPSERT/DELETE.
+- Guardar payload completo, data_type, record id, estado de envío y asociación
+  con el token que originó la operación.
+- Aislar datos por teacher_id.
+- Implementar DAOs y transacciones para encolar antes de enviar.
+- Aplicar recreación destructiva de base conforme a la decisión vigente para
+  datos preproducción; no crear migración para datos antiguos.
+
+Criterio de cierre:
+- Una operación sobrevive al cierre del proceso.
+- No se confirma un token mientras tenga operaciones no confirmadas.
+- HEART_RATE y STEPS mantienen tokens independientes.
+- El cambio de usuario no mezcla operaciones ni tokens.
+
+Dependencias: HC-0.
+
+
+SPRINT HC-4 — LECTURA Y MAPPING
+Estado: EN PROGRESO
+
+Implementado 2026-08-27:
+- Reserva del ChangesToken antes de comenzar la carga inicial.
+- Lectura paginada de los últimos 30 días para HeartRateRecord y StepsRecord.
+- Filtro configurable inicial para Zepp y Mi Fitness.
+- Mapping de campos comunes, muestras cardíacas, pasos y DELETE.
+- Persistencia de UPSERT antes de cualquier envío HTTP.
+- Pruebas unitarias para muestras, conteo de pasos y DELETE.
+
+Pendiente para cierre:
+- Procesamiento de UpsertionChange y DeletionChange desde Changes API.
+- Cobertura de todos los recording_method y representación nominal de device.
+
+Alcance:
+- Leer HeartRateRecord y StepsRecord con paginación.
+- Implementar el mapping exacto definido en requireHealt.txt.
+- Conservar un HeartRateRecord con todas sus muestras y su orden recibido.
+- Conservar cada StepsRecord como intervalo; no utilizar aggregate().
+- Mantener offsets, origen, recording_method, dispositivo y metadata.
+- Convertir cambios en UPSERT o DELETE y persistirlos primero.
+- Aplicar límites de additional_metadata antes de encolar.
+
+Criterio de cierre:
+- Pruebas unitarias cubren todos los recording_method.
+- No se agregan pasos ni muestras cardíacas.
+- Un DeletionChange recibe el tipo del token independiente usado.
+- La falta de permiso de un tipo no interrumpe el otro.
+
+Dependencias: HC-1, HC-3.
+
+
+SPRINT HC-5 — CLIENTE WEARABLE DATA SERVICE
+Estado: EN PROGRESO
+
+Implementado 2026-08-27:
+- `WEARABLE_BASE_URL` configurable por propiedad Gradle, con valor debug
+  predeterminado `http://10.0.2.2:8084/`.
+- HTTP local habilitado únicamente mediante configuración de red debug.
+- POST `/health-data/batch` con el access token y refresh existentes.
+- Lotes de hasta 1000 operaciones y 10 MiB serializados.
+- Validación estricta de cantidad, orden, índice, tipo, record id y estado.
+- Eliminación exclusiva de operaciones confirmadas coherentemente.
+- División automática del lote ante HTTP 413 y bloqueo de registro individual
+  sobredimensionado.
+- Clasificación de 403, 5xx, errores por operación y respuestas incoherentes.
+- Cliente de salud separado sin logging de JWT, request body ni response body.
+
+Pendiente para cierre:
+- Prueba de integración contra Wearable Data Service local para idempotencia,
+  errores contractuales y refresh 401.
+
+Validación en dispositivo físico 2026-08-27:
+- Detectado Redmi Note 8 Pro con Android 11 / API 30.
+- Health Connect, Zepp (`com.huami.watch.hmwatchmanager`) y Mi Fitness
+  (`com.xiaomi.wearable`) están instalados.
+- APK debug compilado con
+  `WEARABLE_BASE_URL=http://192.168.80.210:8084/` e instalado correctamente.
+- Los permisos READ_HEART_RATE, READ_STEPS y READ_HEALTH_DATA_IN_BACKGROUND
+  aparecen declarados en el paquete instalado.
+- El celular está desbloqueado y TeachLog inicia sin fallos en la pantalla Login.
+- `GET http://192.168.80.210:8084/health` responde HTTP 200.
+- POST `/health-data/batch` sin JWT responde HTTP 401 con código UNAUTHORIZED,
+  confirmando que el endpoint exige autenticación.
+- Login de pruebas contra Identity Service completado sin exponer credenciales ni
+  tokens en logs.
+- Batch vacío autenticado responde HTTP 400 con código EMPTY_BATCH.
+- Idempotencia DELETE validada con un identificador reservado inexistente: el
+  primer envío respondió DELETED y el segundo envío idéntico respondió IGNORED.
+- Validación posterior: “Depuración USB (ajustes de seguridad)” habilitada.
+- Se detectó y corrigió la configuración de Auth, Forms y Tracking para celular
+  físico mediante `LOCAL_SERVICES_HOST=192.168.80.210`; el valor predeterminado
+  permanece `10.0.2.2` para emulador.
+- La autenticación se validó dentro del proceso de TeachLog mediante prueba
+  instrumentada y la navegación llegó a Perfil -> Health Connect.
+- Se corrigió `SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED`: faltaba declarar la
+  visibilidad del paquete y del servicio Health Connect exigida por Android 11.
+- El proveedor `2026.07.09.00.release` queda detectado como `Disponible` con
+  `connect-client:1.2.0-alpha06`.
+- Flujo contextual validado desde Perfil: sincronización activa y permisos de
+  HEART_RATE, STEPS y lectura en segundo plano concedidos y reflejados en UI.
+- Pendiente el envío desde la app mediante el Worker previsto en HC-7.
+
+Alcance:
+- Configurar `WEARABLE_BASE_URL` por ambiente sin fijarla en el código de
+  negocio.
+- Permitir en debug `http://10.0.2.2:8084` para emulador y
+  `http://<IP_LAN_DEL_EQUIPO>:8084` para celular físico.
+- Limitar tráfico HTTP no cifrado al ambiente debug; release deberá usar HTTPS.
+- Implementar POST /health-data/batch con JWT.
+- Construir lotes de 1 a 1000 operaciones respetando también 10 MiB.
+- No habilitar GZIP.
+- Validar que cada resultado corresponda con la operación enviada.
+- Eliminar solo operaciones confirmadas por resultados coherentes.
+- Reutilizar el refresh coordinado: un refresh y un reintento ante 401.
+- No reintentar automáticamente 403 ni errores permanentes de payload.
+
+Criterio de cierre:
+- La idempotencia se valida reenviando el mismo UPSERT y DELETE.
+- Una respuesta parcial o incoherente conserva las operaciones afectadas.
+- Los errores recuperables usan backoff; los permanentes quedan diagnosticables.
+- teacher_id no aparece en el body.
+
+Dependencias: HC-3, contrato y ambiente de HC-0.
+
+
+SPRINT HC-6 — CARGA INICIAL
+Estado: PENDIENTE
+
+Alcance:
+- Reservar y persistir un ChangesToken por tipo antes de leer historia.
+- Leer la ventana histórica acordada de 30 días.
+- No solicitar READ_HEALTH_DATA_HISTORY en el MVP.
+- Encolar, enviar y confirmar la carga paginada.
+- Procesar después todos los cambios desde el token reservado hasta hasMore=false.
+- Marcar la carga inicial completa solo al confirmar toda la outbox relacionada.
+- Permitir reanudación después de cierre del proceso o pérdida de red.
+
+Criterio de cierre:
+- Un cambio concurrente durante la carga no se pierde.
+- Reiniciar la app no duplica de forma lógica ni descarta operaciones.
+- El progreso por tipo es independiente.
+- La UI informa avance/pendientes sin bloquear el resto de TeachLog.
+
+Dependencias: HC-2, HC-4, HC-5.
+
+
+SPRINT HC-7 — SINCRONIZACIÓN INCREMENTAL AUTOMÁTICA
+Estado: PENDIENTE
+
+Alcance:
+- Crear trabajo periódico único con WorkManager, restricción de red y frecuencia
+  objetivo configurable entre 1 y 4 horas.
+- Declarar y solicitar READ_HEALTH_DATA_IN_BACKGROUND cuando la función esté
+  disponible y el usuario active la integración.
+- Ejecutar getChanges hasta hasMore=false por cada tipo autorizado.
+- Avanzar el token confirmado únicamente después de confirmar el backend.
+- Impedir ejecuciones paralelas para la misma cuenta.
+- Al cerrar sesión, detener la ejecución activa y conservar configuración,
+  tokens y outbox aislados para ese teacher_id.
+- Registrar en Logcat solo para debug: inicio y fin del worker, tipo procesado,
+  cantidad de operaciones, resultado HTTP categorizado y próximo estado.
+- No registrar JWT, payloads, frecuencia cardíaca, pasos ni identificadores de
+  registros de Health Connect.
+
+Criterio de cierre:
+- WorkManager puede ser aplazado por Android sin perder datos.
+- Dos ejecuciones no procesan en paralelo la misma cuenta.
+- La revocación durante el trabajo termina de forma controlada.
+- Volver a iniciar sesión con el mismo docente permite reanudar la outbox.
+- Logcat permite validar el flujo del MVP sin exponer información sensible.
+
+Dependencias: HC-6.
+
+
+SPRINT HC-8 — RECUPERACIÓN Y CASOS LÍMITE
+Estado: PENDIENTE
+
+Alcance:
+- Detectar ChangesToken inválido o expirado.
+- Releer una ventana histórica solapada y reservar un token nuevo.
+- Validar lotes por cantidad y tamaño serializado antes del request.
+- Manejar un registro individual que exceda límites sin bloquear toda la cola.
+- Cubrir datos vacíos, offsets nulos, device nulo, metadata límite, cambios
+  repetidos y respuestas HTTP incompletas.
+- Recuperar tras reinstalación, actualización del proveedor y permisos revocados.
+
+Criterio de cierre:
+- Un token sin uso durante más de 30 días se recupera sin borrar la outbox.
+- Una operación inválida no bloquea indefinidamente las operaciones válidas.
+- No hay bucles automáticos ante 403 o errores permanentes.
+- Los errores quedan clasificados para soporte sin exponer datos sensibles.
+
+Dependencias: HC-7.
+
+
+SPRINT HC-9 — VALIDACIÓN INTEGRAL Y PREPARACIÓN DE PUBLICACIÓN
+Estado: PENDIENTE
+
+Alcance:
+- Ejecutar pruebas unitarias, Room, repositorios, worker y cliente HTTP.
+- Ejecutar pruebas instrumentadas con permisos concedidos, parciales, denegados
+  y revocados.
+- Validar Android 9-13 con proveedor APK y Android 14 o superior integrado.
+- Validar cierre del proceso, Doze, pérdida de red, refresh 401 y cambio de
+  usuario.
+- Verificar política de privacidad y declaración de tipos en Play Console.
+- Comprobar que lo declarado en Play Console coincide con los permisos reales.
+- Actualizar roadmap.txt cuando el MVP Health Connect esté aceptado.
+
+Criterio de cierre:
+- Se cumplen los criterios de aceptación de requireHealt.txt.
+- No existen permisos WRITE ni tipos de datos adicionales.
+- Las pruebas no detectan pérdida ni mezcla de datos entre docentes.
+- La publicación contiene justificación y política de privacidad consistentes.
+
+Dependencias: HC-8.
+
+
+6. ORDEN Y PARALELIZACIÓN
+
+Ruta crítica:
+HC-0 -> HC-1 -> HC-2 -> HC-4 -> HC-6 -> HC-7 -> HC-8 -> HC-9
+
+Trabajo que puede adelantarse:
+- HC-3 puede comenzar después de cerrar las decisiones de persistencia de HC-0.
+- HC-5 puede desarrollarse en paralelo con HC-4 cuando exista backend de prueba.
+- La preparación de privacidad y Play Console debe comenzar en HC-0, aunque su
+  verificación final pertenezca a HC-9.
+
+
+7. DECISIONES, PROPUESTAS Y PENDIENTES
+
+1. Ventana histórica inicial — RESUELTA
+- Se importarán 30 días y no se solicitará READ_HEALTH_DATA_HISTORY en el MVP.
+
+2. Sincronización en segundo plano — RESUELTA
+- El MVP usará WorkManager con frecuencia objetivo de 1 a 4 horas y restricción
+  de red.
+- Se solicitará READ_HEALTH_DATA_IN_BACKGROUND cuando la función esté disponible.
+- La validación técnica se realizará mediante mensajes sanitizados en Logcat
+  para builds debug; no se añadirá un botón de sincronización manual al MVP.
+
+3. Activación por tipo — RESUELTA
+- Se usará un interruptor general con permisos y estados independientes para
+  Pasos y Frecuencia cardíaca.
+
+4. Cierre de sesión — RESUELTA
+- Se conservarán outbox, tokens y configuración aislados por teacher_id para
+  reanudar cuando el mismo docente vuelva a iniciar sesión.
+
+5. Desactivación de la integración — RESUELTA
+- Solo pausa lecturas y envíos.
+- Conserva permisos, configuración, tokens y outbox. No elimina ni revoca nada.
+
+6. Orígenes de datos — RESUELTA
+- Zepp: `com.huami.watch.hmwatchmanager`.
+- Mi Fitness: `com.xiaomi.wearable`.
+- Esos paquetes se usarán en las pruebas iniciales con celular físico.
+- Zepp Life (`com.xiaomi.hm.health`) y otros orígenes podrán incorporarse en la
+  lista configurable sin cambiar el modelo ni el contrato HTTP.
+
+7. Estado de sincronización — RESUELTA
+- La fuente será el estado local; el contrato no define un endpoint de resumen.
+- “Sincronizado”: última ejecución completada y outbox del docente vacía.
+- “Pendiente de sincronizar”: existe al menos una operación pendiente.
+- “Sincronización en curso”: el worker posee la ejecución única de la cuenta.
+- “No fue posible sincronizar”: último intento fallido; conservar pendientes y
+  mostrar una descripción funcional, nunca el HTTP ni la excepción.
+- Mostrar fecha/hora del último éxito. No afirmar que representa todo el estado
+  histórico del backend.
+
+8. Configuración backend
+- `WEARABLE_BASE_URL` será configurable en debug.
+- Emulador: `http://10.0.2.2:8084`.
+- Celular físico: `http://<IP_LAN_DEL_EQUIPO>:8084`, con ambos dispositivos en
+  la misma red y el backend escuchando en una interfaz accesible.
+- La URL HTTPS de Cloud Run queda pendiente para configuración futura de release.
+- La app enviará el access token existente como Bearer. El backend realizará la
+  decodificación y validará docente y permisos; la app no enviará el UUID del
+  permiso de forma independiente.
+
+9. Privacidad y retención — RESUELTA PARA EL MVP
+- Finalidad visible: “TeachLog importa tus pasos y frecuencia cardíaca desde
+  Health Connect para almacenarlos de forma segura en tu cuenta. No modifica tus
+  datos de Health Connect ni ofrece interpretación médica”.
+- La outbox local conserva cada operación hasta que el backend la confirme.
+- Después de confirmarla, se elimina el payload local; solo permanecen tokens,
+  configuración y metadatos mínimos de la última sincronización.
+- Desactivar o cerrar sesión conserva los pendientes aislados por teacher_id.
+- La retención y eliminación remotas corresponden a Wearable Data Service y
+  deben documentarse en su política antes de publicar.
+- La URL pública y los detalles definitivos de retención remota, eliminación de
+  cuenta y contacto de privacidad quedan pendientes para la publicación.
+
+10. Registro sobredimensionado — RESUELTA
+- No truncar, dividir ni modificar silenciosamente un registro original.
+- Marcar la operación como bloqueada permanentemente por tamaño y continuar con
+  las demás para que no bloquee la cola completa.
+- Registrar en Logcat debug únicamente tipo, tamaño y causa, sin payload ni id.
+- Mostrar un estado funcional de datos pendientes que requieren revisión.
+- Mantener la operación local hasta que se defina eliminación explícita o el
+  backend amplíe el contrato. Esto preserva el dato, pero requiere controlar el
+  crecimiento de almacenamiento.
+
+
+8. RIESGOS CONTROLADOS POR EL PLAN
+
+- Solicitar permisos al inicio: evitado mediante entrada contextual en Perfil.
+- Perder cambios durante carga inicial: token reservado antes de leer historia.
+- Confirmar datos no aceptados: asociación transaccional entre token y outbox.
+- Mezclar docentes: persistencia y sincronización aisladas por teacher_id.
+- Perder el tipo de DELETE: un ChangesToken por tipo.
+- Duplicar datos tras expiración: relectura solapada e idempotencia backend.
+- Duplicar workers: trabajo periódico único y exclusión mutua por teacher_id.
+- Solicitar capacidades inexistentes: verificación mediante Feature Availability.
+- Publicación rechazada: permisos, finalidad, Play Console y política se mantienen
+  alineados desde HC-0.
+
+
+9. FUERA DEL ALCANCE DEL MVP
+
+- Permisos WRITE de Health Connect.
+- Tipos distintos de HEART_RATE y STEPS.
+- Agregación diaria, promedios o limpieza de registros.
+- Correlación entre salud y ActivitySession.
+- Conexión directa con Zepp, Amazfit o fabricantes.
+- Visualización clínica, interpretación médica o recomendaciones de salud.
+- GZIP para POST /health-data/batch.
+
+
+10. DEFINICIÓN GLOBAL DE TERMINADO
+
+El MVP Health Connect está terminado cuando:
+- El usuario lo activa conscientemente desde Perfil.
+- La app funciona aunque Health Connect no esté disponible o se denieguen
+  permisos.
+- HEART_RATE y STEPS se leen sin transformación y se persisten antes del envío.
+- Carga inicial, cambios incrementales, eliminaciones y expiración de tokens no
+  pierden operaciones confirmables.
+- El backend confirma resultados coherentes y la app avanza tokens solo después
+  de esa confirmación.
+- La sincronización respeta autenticación, límites HTTP, aislamiento por usuario
+  y revocaciones.
+- Las declaraciones de permisos, Play Console y política de privacidad coinciden.
+
+credenciales pruebas
+
+usuario: yefersonqj@gmail.com
+pass: password123
