@@ -10,8 +10,11 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkInfo
 import co.edu.unicauca.teachlog.domain.repository.HealthSyncScheduler
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 class WorkManagerHealthSyncScheduler(context: Context) : HealthSyncScheduler {
     private val workManager = WorkManager.getInstance(context.applicationContext)
@@ -47,6 +50,14 @@ class WorkManagerHealthSyncScheduler(context: Context) : HealthSyncScheduler {
     override fun cancel(teacherId: String) {
         workManager.cancelUniqueWork(onceName(teacherId))
         workManager.cancelUniqueWork(periodicName(teacherId))
+    }
+
+    override fun observeRunning(teacherId: String): Flow<Boolean> = combine(
+        workManager.getWorkInfosForUniqueWorkFlow(onceName(teacherId)),
+        workManager.getWorkInfosForUniqueWorkFlow(periodicName(teacherId)),
+    ) { once, periodic ->
+        once.any { it.state == WorkInfo.State.RUNNING } ||
+            periodic.any { it.state == WorkInfo.State.RUNNING }
     }
 
     private fun onceName(teacherId: String) = "health-sync-once-$teacherId"

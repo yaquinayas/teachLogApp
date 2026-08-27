@@ -47,6 +47,7 @@ import co.edu.unicauca.teachlog.presentation.suggestion.SuggestionViewModel
 import co.edu.unicauca.teachlog.data.repository.ActivitySuggestionRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.TeachingContextRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.HealthConnectRepositoryImpl
+import co.edu.unicauca.teachlog.data.repository.HealthSyncStatusRepositoryImpl
 import co.edu.unicauca.teachlog.presentation.health.HealthConnectViewModel
 
 
@@ -235,6 +236,7 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     repository = HealthConnectRepositoryImpl(context),
                     dataStore = HealthConnectDataStore(context),
                     syncScheduler = WorkManagerHealthSyncScheduler(context),
+                    syncStatusRepository = HealthSyncStatusRepositoryImpl(database),
                 )
             }
             val suggestionViewModel = remember {

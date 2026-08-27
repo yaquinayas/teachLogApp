@@ -178,7 +178,7 @@ Dependencias: HC-0.
 
 
 SPRINT HC-2 — CONFIGURACIÓN EN PERFIL Y PERMISOS
-Estado: EN PROGRESO
+Estado: TERMINADO
 
 Implementado 2026-08-27:
 - Entrada “Configurar Health Connect” desde Perfil.
@@ -187,10 +187,8 @@ Implementado 2026-08-27:
 - Solicitud contextual de permisos y actualización al recuperar el foco.
 - Activación o pausa persistida y aislada por teacher_id.
 - Texto inicial de finalidad y privacidad.
-
-Pendiente para cierre:
-- Vincular activación y pausa con la programación/cancelación de WorkManager.
-- Mostrar estado real de outbox y última sincronización después de HC-3/HC-7.
+- Activación y pausa vinculadas con programación/cancelación de WorkManager.
+- Estado real de outbox, ejecución y última sincronización visible en Perfil.
 
 Alcance:
 - Agregar la entrada Health Connect en Perfil.
@@ -244,7 +242,7 @@ Dependencias: HC-0.
 
 
 SPRINT HC-4 — LECTURA Y MAPPING
-Estado: EN PROGRESO
+Estado: TERMINADO
 
 Implementado 2026-08-27:
 - Reserva del ChangesToken antes de comenzar la carga inicial.
@@ -255,9 +253,8 @@ Implementado 2026-08-27:
 - Pruebas unitarias para muestras, conteo de pasos y DELETE.
 - Procesamiento de UpsertionChange y DeletionChange desde Changes API, asociado
   al tipo del token independiente.
-
-Pendiente para cierre:
-- Cobertura de todos los recording_method y representación nominal de device.
+- Pruebas unitarias de todos los recording_method, dispositivo y offsets nulos.
+- Representación nominal estable de todos los `Device.TYPE_*` soportados.
 
 Alcance:
 - Leer HeartRateRecord y StepsRecord con paginación.
@@ -352,7 +349,7 @@ Dependencias: HC-3, contrato y ambiente de HC-0.
 
 
 SPRINT HC-6 — CARGA INICIAL
-Estado: EN PROGRESO
+Estado: TERMINADO
 
 Implementado 2026-08-27:
 - Worker reanudable por docente con restricción de red.
@@ -369,8 +366,8 @@ Implementado 2026-08-27:
 - Corregida la terminación de paginación para proveedores que devuelven
   `pageToken` vacío en lugar de nulo.
 
-Pendiente para cierre:
-- Mostrar progreso y pendientes reales en la UI.
+- Estado local validado físicamente: `Sincronizado` y fecha/hora del último éxito
+  derivados de Room y WorkManager.
 
 Alcance:
 - Reservar y persistir un ChangesToken por tipo antes de leer historia.
@@ -409,9 +406,13 @@ Implementado 2026-08-27:
   cada token únicamente después de vaciar su outbox.
 - Validación incremental física sin cambios: HEART_RATE y STEPS devolvieron cero
   operaciones y avanzaron sus dos tokens sin repetir la carga histórica.
+- Validación incremental física posterior: STEPS produjo 31 UpsertionChange;
+  las 31 operaciones fueron confirmadas por backend sin bloqueos.
+- Estado local visible en Perfil: en curso, pendiente, sincronizado, bloqueado y
+  fecha/hora del último éxito.
 
 Pendiente para cierre:
-- Validar una ejecución física incremental con UPSERT y DELETE.
+- Validar físicamente un DELETE; UPSERT ya fue validado con 31 cambios STEPS.
 
 Alcance:
 - Crear trabajo periódico único con WorkManager, restricción de red y frecuencia

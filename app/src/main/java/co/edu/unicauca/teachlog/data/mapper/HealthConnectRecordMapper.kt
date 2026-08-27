@@ -3,6 +3,7 @@ package co.edu.unicauca.teachlog.data.mapper
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.records.metadata.Device
 import co.edu.unicauca.teachlog.data.remote.dto.HealthOperationDto
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -78,7 +79,7 @@ object HealthConnectRecordMapper {
                 put("device", buildJsonObject {
                     putNullable("manufacturer", device.manufacturer)
                     putNullable("model", device.model)
-                    put("type", device.type.toString())
+                    put("type", deviceType(device.type))
                 })
             } ?: put("device", JsonNull)
             put("additional_metadata", buildJsonObject {})
@@ -88,6 +89,25 @@ object HealthConnectRecordMapper {
         Metadata.RECORDING_METHOD_ACTIVELY_RECORDED -> "ACTIVELY_RECORDED"
         Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED -> "AUTOMATICALLY_RECORDED"
         Metadata.RECORDING_METHOD_MANUAL_ENTRY -> "MANUAL_ENTRY"
+        else -> "UNKNOWN"
+    }
+
+    internal fun deviceType(value: Int): String = when (value) {
+        Device.TYPE_WATCH -> "WATCH"
+        Device.TYPE_PHONE -> "PHONE"
+        Device.TYPE_SCALE -> "SCALE"
+        Device.TYPE_RING -> "RING"
+        Device.TYPE_HEAD_MOUNTED -> "HEAD_MOUNTED"
+        Device.TYPE_FITNESS_BAND -> "FITNESS_BAND"
+        Device.TYPE_CHEST_STRAP -> "CHEST_STRAP"
+        Device.TYPE_SMART_DISPLAY -> "SMART_DISPLAY"
+        Device.TYPE_CONSUMER_MEDICAL_DEVICE -> "CONSUMER_MEDICAL_DEVICE"
+        Device.TYPE_GLASSES -> "GLASSES"
+        Device.TYPE_HEARABLE -> "HEARABLE"
+        Device.TYPE_FITNESS_MACHINE -> "FITNESS_MACHINE"
+        Device.TYPE_FITNESS_EQUIPMENT -> "FITNESS_EQUIPMENT"
+        Device.TYPE_PORTABLE_COMPUTER -> "PORTABLE_COMPUTER"
+        Device.TYPE_METER -> "METER"
         else -> "UNKNOWN"
     }
 

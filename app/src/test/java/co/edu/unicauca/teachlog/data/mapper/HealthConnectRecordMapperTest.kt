@@ -73,4 +73,54 @@ class HealthConnectRecordMapperTest {
         assertEquals("record-1", operation.healthConnectRecordId)
         assertNull(operation.record)
     }
+
+    @Test
+    fun `recording methods use stable contract names`() {
+        val cases = listOf(
+            Metadata.activelyRecorded(device = Device(Device.TYPE_UNKNOWN)) to "ACTIVELY_RECORDED",
+            Metadata.autoRecorded(device = Device(Device.TYPE_UNKNOWN)) to "AUTOMATICALLY_RECORDED",
+            Metadata.manualEntry() to "MANUAL_ENTRY",
+            Metadata.unknownRecordingMethod() to "UNKNOWN",
+        )
+
+        cases.forEach { (caseMetadata, expected) ->
+            val operation = HealthConnectRecordMapper.steps(steps(caseMetadata))
+            assertEquals(expected, operation.record?.get("recording_method")?.jsonPrimitive?.content)
+        }
+    }
+
+    @Test
+    fun `null device and offsets remain explicit nulls`() {
+        val operation = HealthConnectRecordMapper.steps(
+            StepsRecord(start, null, end, null, 1, Metadata.manualEntry())
+        )
+
+        assertEquals("null", operation.record?.get("device").toString())
+        assertEquals("null", operation.record?.get("start_zone_offset_seconds").toString())
+        assertEquals("null", operation.record?.get("end_zone_offset_seconds").toString())
+    }
+
+    @Test
+    fun `device type uses stable nominal representation`() {
+        val cases = listOf(
+            Device.TYPE_WATCH to "WATCH",
+            Device.TYPE_PHONE to "PHONE",
+            Device.TYPE_FITNESS_BAND to "FITNESS_BAND",
+            Device.TYPE_CHEST_STRAP to "CHEST_STRAP",
+            Device.TYPE_UNKNOWN to "UNKNOWN",
+        )
+
+        cases.forEach { (type, expected) ->
+            assertEquals(expected, HealthConnectRecordMapper.deviceType(type))
+        }
+    }
+
+    private fun steps(caseMetadata: Metadata) = StepsRecord(
+        startTime = start,
+        startZoneOffset = ZoneOffset.UTC,
+        endTime = end,
+        endZoneOffset = ZoneOffset.UTC,
+        count = 1,
+        metadata = caseMetadata,
+    )
 }

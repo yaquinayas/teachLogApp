@@ -6,6 +6,7 @@ import co.edu.unicauca.teachlog.core.datastore.HealthConnectDataStore
 import co.edu.unicauca.teachlog.domain.model.HealthConnectAvailability
 import co.edu.unicauca.teachlog.domain.repository.HealthConnectRepository
 import co.edu.unicauca.teachlog.domain.repository.HealthSyncScheduler
+import co.edu.unicauca.teachlog.domain.repository.HealthSyncStatusRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -16,11 +17,13 @@ class HealthConnectViewModel(
     private val repository: HealthConnectRepository,
     private val dataStore: HealthConnectDataStore,
     private val syncScheduler: HealthSyncScheduler,
+    private val syncStatusRepository: HealthSyncStatusRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HealthConnectState())
     val state: StateFlow<HealthConnectState> = _state
     private var teacherId: String? = null
     private var schedulerInitialized = false
+    private var statusObserved = false
 
     init { refresh() }
 
@@ -32,17 +35,21 @@ class HealthConnectViewModel(
                 return@launch
             }
             val enabled = dataStore.isEnabled(teacher)
+            observeSyncStatus(teacher)
             runCatching { repository.getAccess() }
                 .onSuccess { access ->
                     if (enabled && !schedulerInitialized) {
                         syncScheduler.schedule(teacher)
                         schedulerInitialized = true
                     }
-                    _state.value = HealthConnectState(
-                        isLoading = false,
-                        isEnabled = enabled,
-                        access = access,
-                    )
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            isEnabled = enabled,
+                            access = access,
+                            message = null,
+                        )
+                    }
                 }
                 .onFailure {
                     _state.update {
@@ -53,6 +60,21 @@ class HealthConnectViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    private fun observeSyncStatus(teacherId: String) {
+        if (statusObserved) return
+        statusObserved = true
+        viewModelScope.launch {
+            syncStatusRepository.observe(teacherId).collect { status ->
+                _state.update { it.copy(syncStatus = status) }
+            }
+        }
+        viewModelScope.launch {
+            syncScheduler.observeRunning(teacherId).collect { running ->
+                _state.update { it.copy(isSyncRunning = running) }
+            }
         }
     }
 

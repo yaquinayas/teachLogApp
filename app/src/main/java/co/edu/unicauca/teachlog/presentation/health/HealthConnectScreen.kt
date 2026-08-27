@@ -27,6 +27,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import co.edu.unicauca.teachlog.data.repository.HealthConnectRepositoryImpl
 import co.edu.unicauca.teachlog.domain.model.HealthConnectAvailability
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun HealthConnectScreen(
@@ -82,6 +85,14 @@ fun HealthConnectScreen(
             if (state.access.backgroundReadAvailable) {
                 PermissionStatus("Lectura en segundo plano", state.access.backgroundReadGranted)
             }
+            Text("Estado de sincronización", style = MaterialTheme.typography.titleMedium)
+            Text(syncStatusLabel(state))
+            state.syncStatus.lastSuccessfulSyncEpochMillis?.let { lastSuccess ->
+                Text(
+                    "Última sincronización: ${formatSyncTime(lastSuccess)}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             if (state.access.availability == HealthConnectAvailability.AVAILABLE) {
                 OutlinedButton(
                     onClick = {
@@ -100,6 +111,22 @@ fun HealthConnectScreen(
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Volver") }
     }
 }
+
+private fun syncStatusLabel(state: HealthConnectState): String = when {
+    !state.isEnabled -> "Pausada"
+    state.isSyncRunning -> "Sincronización en curso"
+    state.syncStatus.blockedCount > 0 ->
+        "${state.syncStatus.blockedCount} datos pendientes requieren revisión"
+    state.syncStatus.pendingCount > 0 ->
+        "Pendiente de sincronizar (${state.syncStatus.pendingCount})"
+    state.syncStatus.lastSuccessfulSyncEpochMillis != null -> "Sincronizado"
+    else -> "Aún sin sincronizar"
+}
+
+private fun formatSyncTime(epochMillis: Long): String =
+    DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+        .withZone(ZoneId.systemDefault())
+        .format(Instant.ofEpochMilli(epochMillis))
 
 @Composable
 private fun PermissionStatus(label: String, granted: Boolean) {

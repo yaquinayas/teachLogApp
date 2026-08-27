@@ -31,6 +31,9 @@ interface HealthSyncDao {
     @Query("SELECT COUNT(*) FROM health_outbox WHERE teacherId = :teacherId AND syncState = 'PENDING'")
     fun observePendingCount(teacherId: String): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM health_outbox WHERE teacherId = :teacherId AND syncState = 'BLOCKED'")
+    fun observeBlockedCount(teacherId: String): Flow<Int>
+
     @Query(
         "SELECT COUNT(*) FROM health_outbox WHERE teacherId = :teacherId " +
             "AND dataType = :dataType AND pendingChangesToken = :token AND syncState != 'SYNCED'"
