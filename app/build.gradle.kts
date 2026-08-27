@@ -7,11 +7,7 @@ plugins {
 
 android {
     namespace = "co.edu.unicauca.teachlog"
-    compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
-        }
-    }
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "co.edu.unicauca.teachlog"
