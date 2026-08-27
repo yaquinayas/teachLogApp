@@ -3,8 +3,10 @@ package co.edu.unicauca.teachlog.data.repository
 import co.edu.unicauca.teachlog.data.remote.api.ActivitySuggestionsApi
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySuggestionDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySuggestionRequestDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySuggestionUpdateRequestDto
 import co.edu.unicauca.teachlog.domain.model.ActivitySuggestion
 import co.edu.unicauca.teachlog.domain.model.ActivitySuggestionStatus
+import co.edu.unicauca.teachlog.domain.model.ActivityTaxonomyReference
 import co.edu.unicauca.teachlog.domain.repository.ActivitySuggestionConflictException
 import co.edu.unicauca.teachlog.domain.repository.ActivitySuggestionRepository
 import java.time.Instant
@@ -14,9 +16,22 @@ import retrofit2.HttpException
 class ActivitySuggestionRepositoryImpl(
     private val api: ActivitySuggestionsApi,
 ) : ActivitySuggestionRepository {
-    override suspend fun create(name: String, description: String?): ActivitySuggestion =
+    override suspend fun create(
+        teachingContextId: UUID,
+        categoryId: UUID,
+        name: String,
+        description: String?,
+    ): ActivitySuggestion =
         translateConflict {
-            api.create(request(name, description)).toDomain()
+            val normalized = normalizedValues(name, description)
+            api.create(
+                ActivitySuggestionRequestDto(
+                    teaching_context_id = teachingContextId.toString(),
+                    category_id = categoryId.toString(),
+                    proposed_name = normalized.first,
+                    proposed_description = normalized.second,
+                )
+            ).toDomain()
         }
 
     override suspend fun loadPage(offset: Int): List<ActivitySuggestion> {
@@ -31,7 +46,11 @@ class ActivitySuggestionRepositoryImpl(
     ): ActivitySuggestion {
         requirePending(id)
         return translateConflict {
-            api.update(id.toString(), request(name, description)).toDomain()
+            val normalized = normalizedValues(name, description)
+            api.update(
+                id.toString(),
+                ActivitySuggestionUpdateRequestDto(normalized.first, normalized.second),
+            ).toDomain()
         }
     }
 
@@ -47,13 +66,10 @@ class ActivitySuggestionRepositoryImpl(
         }
     }
 
-    private fun request(name: String, description: String?): ActivitySuggestionRequestDto {
+    private fun normalizedValues(name: String, description: String?): Pair<String, String?> {
         val normalizedName = name.trim()
         require(normalizedName.isNotEmpty()) { "Suggestion name is required" }
-        return ActivitySuggestionRequestDto(
-            proposed_name = normalizedName,
-            proposed_description = description?.trim()?.takeIf(String::isNotEmpty),
-        )
+        return normalizedName to description?.trim()?.takeIf(String::isNotEmpty)
     }
 
     private suspend fun <T> translateConflict(block: suspend () -> T): T = try {
@@ -66,6 +82,11 @@ class ActivitySuggestionRepositoryImpl(
     private fun ActivitySuggestionDto.toDomain() = ActivitySuggestion(
         id = UUID.fromString(id),
         teacherId = UUID.fromString(teacher_id),
+        teachingContextId = UUID.fromString(teaching_context_id),
+        category = ActivityTaxonomyReference(
+            UUID.fromString(category.id), category.code, category.name
+        ),
+        model = ActivityTaxonomyReference(UUID.fromString(model.id), model.code, model.name),
         proposedName = proposed_name,
         proposedDescription = proposed_description,
         status = ActivitySuggestionStatus.valueOf(status.uppercase()),

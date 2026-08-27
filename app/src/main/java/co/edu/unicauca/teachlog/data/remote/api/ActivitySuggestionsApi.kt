@@ -2,6 +2,7 @@ package co.edu.unicauca.teachlog.data.remote.api
 
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySuggestionDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySuggestionRequestDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySuggestionUpdateRequestDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -27,7 +28,7 @@ interface ActivitySuggestionsApi {
     @PATCH("activity-suggestions/{id}")
     suspend fun update(
         @Path("id") id: String,
-        @Body request: ActivitySuggestionRequestDto,
+        @Body request: ActivitySuggestionUpdateRequestDto,
     ): ActivitySuggestionDto
 
     @DELETE("activity-suggestions/{id}")

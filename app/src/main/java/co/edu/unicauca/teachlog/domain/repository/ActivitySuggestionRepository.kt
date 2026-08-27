@@ -8,7 +8,12 @@ class ActivitySuggestionConflictException : IllegalStateException(
 )
 
 interface ActivitySuggestionRepository {
-    suspend fun create(name: String, description: String?): ActivitySuggestion
+    suspend fun create(
+        teachingContextId: UUID,
+        categoryId: UUID,
+        name: String,
+        description: String?,
+    ): ActivitySuggestion
     suspend fun loadPage(offset: Int): List<ActivitySuggestion>
     suspend fun update(id: UUID, name: String, description: String?): ActivitySuggestion
     suspend fun delete(id: UUID)

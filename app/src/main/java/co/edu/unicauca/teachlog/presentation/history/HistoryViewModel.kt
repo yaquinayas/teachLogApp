@@ -212,7 +212,24 @@ class HistoryViewModel(
         val teacher = teacherIdProvider() ?: return@launch
         val offset = if (reset) 0 else _state.value.activities.size
         _state.update { it.copy(isLoadingActivities = true) }
-        runCatching { activityRepository.loadPage(teacher, _state.value.search, offset) }
+        val contextId = _state.value.selectedSession?.teachingContextId?.toString()
+        if (contextId == null) {
+            _state.update {
+                it.copy(
+                    isLoadingActivities = false,
+                    message = "La sesión no tiene un contexto académico disponible.",
+                )
+            }
+            return@launch
+        }
+        runCatching {
+            activityRepository.loadPage(
+                teacher,
+                _state.value.search,
+                offset,
+                teachingContextId = contextId,
+            )
+        }
             .onSuccess { page ->
                 _state.update {
                     it.copy(

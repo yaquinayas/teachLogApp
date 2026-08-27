@@ -3,6 +3,8 @@ package co.edu.unicauca.teachlog.data.repository
 import co.edu.unicauca.teachlog.data.remote.api.ActivitySuggestionsApi
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySuggestionDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySuggestionRequestDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySuggestionUpdateRequestDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivityTaxonomyDto
 import co.edu.unicauca.teachlog.domain.model.ActivitySuggestionStatus
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -16,10 +18,17 @@ class ActivitySuggestionRepositoryImplTest {
         val api = FakeApi()
         val repository = ActivitySuggestionRepositoryImpl(api)
 
-        val created = repository.create("  Nueva actividad  ", "  Descripción  ")
+        val created = repository.create(
+            UUID.fromString(CONTEXT_ID),
+            UUID.fromString(CATEGORY_ID),
+            "  Nueva actividad  ",
+            "  Descripción  ",
+        )
 
         assertEquals("Nueva actividad", api.lastRequest?.proposed_name)
         assertEquals("Descripción", api.lastRequest?.proposed_description)
+        assertEquals(CONTEXT_ID, api.lastRequest?.teaching_context_id)
+        assertEquals(CATEGORY_ID, api.lastRequest?.category_id)
         assertEquals(ActivitySuggestionStatus.PENDING, created.status)
     }
 
@@ -56,7 +65,7 @@ class ActivitySuggestionRepositoryImplTest {
 
         override suspend fun update(
             id: String,
-            request: ActivitySuggestionRequestDto,
+            request: ActivitySuggestionUpdateRequestDto,
         ): ActivitySuggestionDto = dto(request.proposed_name, request.proposed_description)
 
         override suspend fun delete(id: String) {
@@ -66,6 +75,9 @@ class ActivitySuggestionRepositoryImplTest {
         private fun dto(name: String, description: String?) = ActivitySuggestionDto(
             id = SUGGESTION_ID,
             teacher_id = TEACHER_ID,
+            teaching_context_id = CONTEXT_ID,
+            category = ActivityTaxonomyDto(CATEGORY_ID, "DESIGN", "Diseño"),
+            model = ActivityTaxonomyDto(MODEL_ID, "ADDIE", "ADDIE"),
             proposed_name = name,
             proposed_description = description,
             status = status,
@@ -81,5 +93,8 @@ class ActivitySuggestionRepositoryImplTest {
     private companion object {
         const val SUGGESTION_ID = "11111111-1111-4111-8111-111111111111"
         const val TEACHER_ID = "22222222-2222-4222-8222-222222222222"
+        const val CONTEXT_ID = "33333333-3333-4333-8333-333333333333"
+        const val CATEGORY_ID = "44444444-4444-4444-8444-444444444444"
+        const val MODEL_ID = "55555555-5555-4555-8555-555555555555"
     }
 }

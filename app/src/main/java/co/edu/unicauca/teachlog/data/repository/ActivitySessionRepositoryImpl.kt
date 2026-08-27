@@ -13,6 +13,10 @@ import co.edu.unicauca.teachlog.domain.model.ActivityEvent
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.ActivitySegment
 import co.edu.unicauca.teachlog.domain.model.ActivitySession
+import co.edu.unicauca.teachlog.domain.model.AcademicGroup
+import co.edu.unicauca.teachlog.domain.model.AcademicPeriod
+import co.edu.unicauca.teachlog.domain.model.Course
+import co.edu.unicauca.teachlog.domain.model.TeachingContext
 import co.edu.unicauca.teachlog.domain.model.CaptureMode
 import co.edu.unicauca.teachlog.domain.model.ClassificationState
 import co.edu.unicauca.teachlog.domain.model.EventSyncState
@@ -22,6 +26,7 @@ import co.edu.unicauca.teachlog.domain.model.classification
 import co.edu.unicauca.teachlog.domain.repository.ActivitySessionRepository
 import co.edu.unicauca.teachlog.domain.repository.SessionDiscardResult
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -44,6 +49,7 @@ class ActivitySessionRepositoryImpl(
 
     override suspend fun startLiveSession(
         teacherId: String,
+        teachingContextId: UUID,
         activity: ActivityReference,
         startedAt: Instant,
     ): ActivitySession = database.withTransaction {
@@ -53,7 +59,7 @@ class ActivitySessionRepositoryImpl(
         val deviceState = getOrCreateDeviceState()
         val sessionId = uuidFactory()
         val segmentId = uuidFactory()
-        val sessionStarted = ActivityEvent.SessionStarted(CaptureMode.LIVE)
+        val sessionStarted = ActivityEvent.SessionStarted(CaptureMode.LIVE, teachingContextId)
         val activityStarted = ActivityEvent.ActivityStarted(segmentId, activity.id)
 
         database.sessionDao().upsertSession(
@@ -65,6 +71,7 @@ class ActivitySessionRepositoryImpl(
                 startedAtEpochMillis = startedAt.toEpochMilli(),
                 endedAtEpochMillis = null,
                 version = null,
+                teachingContextId = teachingContextId.toString(),
             )
         )
         database.sessionDao().upsertSegment(
@@ -118,6 +125,7 @@ class ActivitySessionRepositoryImpl(
             ),
             pauses = emptyList(),
             version = null,
+            teachingContextId = teachingContextId,
         )
     }
 
@@ -359,7 +367,33 @@ class ActivitySessionRepositoryImpl(
             )
         },
         version = session.version,
+        teachingContextId = session.teachingContextId?.let(UUID::fromString),
+        teachingContext = session.toTeachingContext(),
     )
+
+    private fun SessionEntity.toTeachingContext(): TeachingContext? {
+        val contextId = teachingContextId ?: return null
+        return TeachingContext(
+            id = UUID.fromString(contextId),
+            period = AcademicPeriod(
+                UUID.fromString(periodId ?: return null),
+                periodCode ?: return null,
+                periodLabel ?: return null,
+                LocalDate.parse(periodStartDate ?: return null),
+                LocalDate.parse(periodEndDate ?: return null),
+            ),
+            course = Course(
+                UUID.fromString(courseId ?: return null),
+                courseCode ?: return null,
+                courseName ?: return null,
+            ),
+            group = AcademicGroup(
+                UUID.fromString(groupId ?: return null),
+                groupCode ?: return null,
+                groupName ?: return null,
+            ),
+        )
+    }
 
     private suspend fun getOrCreateDeviceState(): DeviceStateEntity {
         database.deviceStateDao().get()?.let { return it }

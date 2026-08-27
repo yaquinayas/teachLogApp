@@ -8,13 +8,18 @@ interface ActivityDefinitionRepository {
         teacherId: String,
         search: String = "",
         offset: Int = 0,
+        teachingContextId: String? = null,
     ): List<ActivityDefinition>
 
-    suspend fun getRecent(teacherId: String): List<ActivityDefinition>
+    suspend fun getRecent(
+        teacherId: String,
+        teachingContextId: String? = null,
+    ): List<ActivityDefinition>
 
     suspend fun markUsed(
         teacherId: String,
         definitionId: String,
         usedAt: Instant,
+        teachingContextId: String? = null,
     )
 }

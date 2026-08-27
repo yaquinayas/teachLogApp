@@ -12,6 +12,7 @@ interface ActivitySessionRepository {
 
     suspend fun startLiveSession(
         teacherId: String,
+        teachingContextId: UUID,
         activity: ActivityReference,
         startedAt: Instant,
     ): ActivitySession

@@ -13,6 +13,7 @@ import co.edu.unicauca.teachlog.domain.repository.ActivityDefinitionRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
 import co.edu.unicauca.teachlog.domain.repository.RetrospectiveDraftRepository
 import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
+import co.edu.unicauca.teachlog.domain.repository.TeachingContextRepository
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 class RetrospectiveViewModel(
     private val repository: RetrospectiveDraftRepository,
     private val activityRepository: ActivityDefinitionRepository,
+    private val teachingContextRepository: TeachingContextRepository,
     private val eventSyncScheduler: EventSyncScheduler,
     private val teacherIdProvider: suspend () -> String?,
     private val clock: Clock = Clock.systemDefaultZone(),
@@ -40,13 +42,58 @@ class RetrospectiveViewModel(
     private var teacherId: String? = null
     private var draftId = UUID.randomUUID()
 
-    init { viewModelScope.launch { teacherId = teacherIdProvider() } }
+    init {
+        viewModelScope.launch {
+            teacherId = teacherIdProvider()
+            val teacher = teacherId
+            if (teacher == null) {
+                _state.update {
+                    it.copy(isLoadingContexts = false, message = "No fue posible identificar al usuario.")
+                }
+                return@launch
+            }
+            runCatching { teachingContextRepository.getSelectableContexts(teacher) }
+                .onSuccess { contexts ->
+                    _state.update {
+                        it.copy(
+                            teachingContexts = contexts,
+                            isLoadingContexts = false,
+                            message = if (contexts.isEmpty()) {
+                                "No tienes contextos académicos disponibles."
+                            } else null,
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update {
+                        it.copy(
+                            isLoadingContexts = false,
+                            message = "No fue posible cargar los contextos académicos.",
+                        )
+                    }
+                }
+        }
+    }
 
     fun updateDate(value: LocalDate) = _state.update { it.copy(date = value, message = null) }
     fun updateStart(value: LocalTime) = _state.update { it.copy(startTime = value, message = null) }
     fun updateEnd(value: LocalTime) = _state.update { it.copy(endTime = value, message = null) }
 
+    fun selectTeachingContext(value: co.edu.unicauca.teachlog.domain.model.TeachingContext) =
+        _state.update {
+            it.copy(
+                selectedTeachingContext = value,
+                selectedActivity = null,
+                activities = emptyList(),
+                message = null,
+            )
+        }
+
     fun openSelector() {
+        if (_state.value.selectedTeachingContext == null) {
+            _state.update { it.copy(message = "Selecciona primero un contexto académico.") }
+            return
+        }
         _state.update { it.copy(isSelectorOpen = true, isLoadingActivities = true) }
         loadActivities("")
     }
@@ -128,25 +175,38 @@ class RetrospectiveViewModel(
     fun submitEditor(onSaved: () -> Unit) {
         val editor = _state.value.editorDraft ?: return
         if (editor.validateForSubmission().isNotEmpty()) return
-        persistAndSubmit(editor.toRetrospectiveDraft(zoneId), onSaved)
+        val contextId = _state.value.selectedTeachingContext?.id ?: return
+        persistAndSubmit(editor.toRetrospectiveDraft(contextId, zoneId), onSaved)
     }
 
     fun closeEditor() = _state.update { it.copy(editorDraft = null, message = null) }
 
     private fun loadActivities(search: String) = viewModelScope.launch {
         val teacher = teacherId ?: return@launch
-        runCatching { activityRepository.loadPage(teacher, search) }
+        val contextId = _state.value.selectedTeachingContext?.id?.toString() ?: return@launch
+        runCatching {
+            activityRepository.loadPage(teacher, search, teachingContextId = contextId)
+        }
             .onSuccess { page -> _state.update { it.copy(activities = page, isLoadingActivities = false) } }
             .onFailure { _state.update { it.copy(isLoadingActivities = false, message = "No fue posible cargar las actividades.") } }
     }
 
     private fun buildDraft(): RetrospectiveDraft? {
         val state = _state.value
+        val context = state.selectedTeachingContext ?: return null.also {
+            _state.update { it.copy(message = "Selecciona un contexto académico.") }
+        }
         val start = resolve(state.date, state.startTime) ?: return null
         val endDate = if (state.endTime > state.startTime) state.date else state.date.plusDays(1)
         val end = resolve(endDate, state.endTime) ?: return null
+        if (state.date < context.period.startDate || endDate > context.period.endDate) {
+            _state.update {
+                it.copy(message = "El horario debe estar dentro del periodo ${context.period.label}.")
+            }
+            return null
+        }
         return RetrospectiveDraft(
-            draftId, zoneId.id, start, end,
+            draftId, context.id, zoneId.id, start, end,
             listOf(DraftActivityPeriod(UUID.randomUUID(), state.selectedActivity?.let {
                 ActivityReference(it.id, it.name)
             }, start, end))
@@ -200,5 +260,5 @@ class RetrospectiveViewModel(
 
 private fun RetrospectiveDraft.toEditorDraft() =
     SessionEditDraft(id, startedAt, endedAt, periods, pauses = emptyList())
-private fun SessionEditDraft.toRetrospectiveDraft(zoneId: ZoneId) =
-    RetrospectiveDraft(sessionId, zoneId.id, startedAt, endedAt, periods)
+private fun SessionEditDraft.toRetrospectiveDraft(teachingContextId: UUID, zoneId: ZoneId) =
+    RetrospectiveDraft(sessionId, teachingContextId, zoneId.id, startedAt, endedAt, periods)

@@ -58,6 +58,18 @@ class ActiveSessionRecoveryRepositoryImpl(
                 startedAtEpochMillis = Instant.parse(remote.started_at).toEpochMilli(),
                 endedAtEpochMillis = remote.ended_at?.let(Instant::parse)?.toEpochMilli(),
                 version = remote.version,
+                teachingContextId = remote.teaching_context_id,
+                periodId = remote.period?.id,
+                periodCode = remote.period?.code,
+                periodLabel = remote.period?.label,
+                periodStartDate = remote.period?.start_date,
+                periodEndDate = remote.period?.end_date,
+                courseId = remote.course?.id,
+                courseCode = remote.course?.code,
+                courseName = remote.course?.name,
+                groupId = remote.group?.id,
+                groupCode = remote.group?.code,
+                groupName = remote.group?.name,
             )
         )
         database.sessionDao().deleteSegments(remote.id)

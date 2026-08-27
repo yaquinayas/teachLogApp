@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import co.edu.unicauca.teachlog.data.local.TeachLogDatabase
 import co.edu.unicauca.teachlog.data.remote.api.ActivityDefinitionsApi
 import co.edu.unicauca.teachlog.data.remote.dto.ActivityDefinitionDto
+import co.edu.unicauca.teachlog.data.remote.dto.ContextualActivityDefinitionsPageDto
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
@@ -78,6 +79,21 @@ class ActivityDefinitionRepositoryImplTest {
         assertNull(api.lastSearch)
     }
 
+    @Test
+    fun contextualPageUsesContextEndpointAndIsolatedCache() = runBlocking {
+        val api = FakeActivityDefinitionsApi(listOf(DEFINITION))
+        val repository = repository(api)
+
+        val remote = repository.loadPage(TEACHER_ID, teachingContextId = CONTEXT_ID)
+        api.failure = IOException("offline")
+        val cached = repository.loadPage(TEACHER_ID, teachingContextId = CONTEXT_ID)
+        val otherContext = repository.loadPage(TEACHER_ID, teachingContextId = OTHER_CONTEXT_ID)
+
+        assertEquals(remote, cached)
+        assertEquals(emptyList<Any>(), otherContext)
+        assertEquals(CONTEXT_ID, api.lastTeachingContextId)
+    }
+
     private fun repository(api: FakeActivityDefinitionsApi) =
         ActivityDefinitionRepositoryImpl(
             database = database,
@@ -92,6 +108,7 @@ class ActivityDefinitionRepositoryImplTest {
         var lastSearch: String? = null
         var lastLimit: Int? = null
         var lastOffset: Int? = null
+        var lastTeachingContextId: String? = null
 
         override suspend fun getDefinitions(
             active: Boolean,
@@ -108,10 +125,27 @@ class ActivityDefinitionRepositoryImplTest {
 
         override suspend fun getDefinition(id: String): ActivityDefinitionDto =
             definitions.single { it.id == id }
+
+        override suspend fun getContextualDefinitions(
+            teachingContextId: String,
+            categoryId: String?,
+            search: String?,
+            limit: Int,
+            offset: Int,
+        ): ContextualActivityDefinitionsPageDto {
+            failure?.let { throw it }
+            lastTeachingContextId = teachingContextId
+            lastSearch = search
+            lastLimit = limit
+            lastOffset = offset
+            return ContextualActivityDefinitionsPageDto(definitions, limit, offset)
+        }
     }
 
     private companion object {
         const val TEACHER_ID = "teacher-1"
+        const val CONTEXT_ID = "11111111-1111-4111-8111-111111111111"
+        const val OTHER_CONTEXT_ID = "22222222-2222-4222-8222-222222222222"
         val DEFINITION = ActivityDefinitionDto(
             id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
             code = "COURSE_PLANNING",

@@ -8,6 +8,9 @@ enum class ActivitySuggestionStatus { PENDING, APPROVED, REJECTED, CANCELLED }
 data class ActivitySuggestion(
     val id: UUID,
     val teacherId: UUID,
+    val teachingContextId: UUID,
+    val category: ActivityTaxonomyReference,
+    val model: ActivityTaxonomyReference,
     val proposedName: String,
     val proposedDescription: String?,
     val status: ActivitySuggestionStatus,

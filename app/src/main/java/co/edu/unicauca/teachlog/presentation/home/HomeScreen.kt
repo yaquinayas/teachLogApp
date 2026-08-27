@@ -264,6 +264,36 @@ fun HomeScreen(
             },
         )
     }
+    if (state.isContextSelectorOpen) {
+        AlertDialog(
+            onDismissRequest = viewModel::closeTeachingContextSelector,
+            title = { Text("Seleccionar contexto académico") },
+            text = {
+                Column {
+                    state.teachingContexts.forEach { context ->
+                        TextButton(
+                            onClick = { viewModel.selectTeachingContext(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(context.course.name)
+                                Text(
+                                    "${context.group.name} · ${context.period.label}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = viewModel::closeTeachingContextSelector) {
+                    Text("Cancelar")
+                }
+            },
+        )
+    }
     if (showRecoveryEndDialog) {
         RecoveryEndDialog(
             initial = Instant.ofEpochMilli(state.nowEpochMillis),

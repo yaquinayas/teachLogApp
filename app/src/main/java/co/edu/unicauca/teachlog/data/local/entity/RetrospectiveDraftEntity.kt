@@ -11,6 +11,7 @@ import androidx.room.PrimaryKey
 data class RetrospectiveDraftEntity(
     @PrimaryKey val id: String,
     val teacherId: String,
+    val teachingContextId: String,
     val zoneId: String,
     val startedAtEpochMillis: Long,
     val endedAtEpochMillis: Long,

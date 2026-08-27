@@ -14,6 +14,7 @@ import co.edu.unicauca.teachlog.domain.repository.EventSyncRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
 import co.edu.unicauca.teachlog.domain.repository.SessionEditDraftRepository
 import co.edu.unicauca.teachlog.domain.repository.SessionDiscardResult
+import co.edu.unicauca.teachlog.domain.repository.TeachingContextRepository
 import java.time.Clock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,6 +31,7 @@ class HomeViewModel(
     private val eventSyncRepository: EventSyncRepository,
     private val eventSyncScheduler: EventSyncScheduler,
     private val sessionEditDraftRepository: SessionEditDraftRepository,
+    private val teachingContextRepository: TeachingContextRepository,
     private val observeEventSyncStates: (String) -> Flow<List<String>>,
     private val teacherIdProvider: suspend () -> String?,
     private val onboardingStatusProvider: suspend () -> OnboardingStatus,
@@ -112,7 +114,7 @@ class HomeViewModel(
                 activeSessionRecoveryRepository.canStartNewSession(currentTeacherId)
             }.onSuccess { canStart ->
                 _state.update { it.copy(isCheckingActiveSession = false) }
-                if (canStart) openSelector(SelectorPurpose.START_SESSION)
+                if (canStart) loadTeachingContexts(currentTeacherId)
             }.onFailure {
                 _state.update {
                     it.copy(
@@ -122,6 +124,20 @@ class HomeViewModel(
                 }
             }
         }
+    }
+
+    fun selectTeachingContext(context: co.edu.unicauca.teachlog.domain.model.TeachingContext) {
+        _state.update {
+            it.copy(
+                isContextSelectorOpen = false,
+                selectedTeachingContext = context,
+            )
+        }
+        openSelector(SelectorPurpose.START_SESSION)
+    }
+
+    fun closeTeachingContextSelector() {
+        _state.update { it.copy(isContextSelectorOpen = false) }
     }
 
     fun openActivitySelectorForResume() {
@@ -366,21 +382,32 @@ class HomeViewModel(
 
     private fun startSession() {
         val currentTeacherId = teacherId ?: return
+        val context = _state.value.selectedTeachingContext ?: return
         val selected = _state.value.selectedActivity ?: return
         if (_state.value.isStartingSession) return
         viewModelScope.launch {
             _state.update { it.copy(isStartingSession = true, message = null) }
+            val now = clock.instant()
+            if (!context.contains(now, clock.zone)) {
+                showActionError("El contexto académico no corresponde a la fecha actual.")
+                return@launch
+            }
             runCatching {
                 check(activeSessionRecoveryRepository.canStartNewSession(currentTeacherId)) {
                     "An active server session exists"
                 }
-                val now = clock.instant()
                 sessionRepository.startLiveSession(
                     currentTeacherId,
+                    context.id,
                     ActivityReference(selected.id, selected.name),
                     now,
                 )
-                activityRepository.markUsed(currentTeacherId, selected.id.toString(), now)
+                activityRepository.markUsed(
+                    currentTeacherId,
+                    selected.id.toString(),
+                    now,
+                    context.id.toString(),
+                )
             }.onSuccess {
                 eventSyncScheduler.schedulePendingSync(currentTeacherId)
                 _state.update {
@@ -388,9 +415,30 @@ class HomeViewModel(
                         isStartingSession = false,
                         isSelectorOpen = false,
                         selectedActivity = null,
+                        selectedTeachingContext = null,
                     )
                 }
             }.onFailure { showActionError("No fue posible iniciar la sesión.") }
+        }
+    }
+
+    private suspend fun loadTeachingContexts(currentTeacherId: String) {
+        runCatching {
+            teachingContextRepository.getSelectableContexts(currentTeacherId)
+        }.onSuccess { contexts ->
+            _state.update {
+                it.copy(
+                    teachingContexts = contexts,
+                    isContextSelectorOpen = contexts.isNotEmpty(),
+                    message = if (contexts.isEmpty()) {
+                        "No tienes contextos académicos vigentes disponibles."
+                    } else null,
+                )
+            }
+        }.onFailure {
+            _state.update {
+                it.copy(message = "No fue posible cargar los contextos académicos.")
+            }
         }
     }
 
@@ -450,7 +498,12 @@ class HomeViewModel(
                 now,
             )
             if (activity != null) {
-                activityRepository.markUsed(teacher, activity.id.toString(), now)
+                activityRepository.markUsed(
+                    teacher,
+                    activity.id.toString(),
+                    now,
+                    _state.value.activeSession?.teachingContextId?.toString(),
+                )
             }
             _state.update { it.copy(isSelectorOpen = false, selectedActivity = null) }
             resumed
@@ -480,6 +533,11 @@ class HomeViewModel(
     }
 
     private fun openSelector(purpose: SelectorPurpose) {
+        val contextId = contextIdFor(purpose)
+        if (contextId == null) {
+            _state.update { it.copy(message = "La sesión no tiene un contexto académico disponible.") }
+            return
+        }
         _state.update {
             it.copy(
                 isSelectorOpen = true,
@@ -492,7 +550,7 @@ class HomeViewModel(
         loadActivities(reset = true)
         viewModelScope.launch {
             val currentTeacherId = teacherId ?: return@launch
-            val recent = activityRepository.getRecent(currentTeacherId)
+            val recent = activityRepository.getRecent(currentTeacherId, contextId)
             _state.update { it.copy(recentActivities = recent) }
         }
     }
@@ -525,7 +583,12 @@ class HomeViewModel(
                 else it.copy(isLoadingMore = true, message = null)
             }
             runCatching {
-                activityRepository.loadPage(currentTeacherId, _state.value.search, offset)
+                activityRepository.loadPage(
+                    currentTeacherId,
+                    _state.value.search,
+                    offset,
+                    contextIdFor(_state.value.selectorPurpose),
+                )
             }.onSuccess { page ->
                 _state.update {
                     it.copy(
@@ -544,6 +607,21 @@ class HomeViewModel(
                     )
                 }
             }
+        }
+    }
+
+    private fun contextIdFor(purpose: SelectorPurpose): String? = when (purpose) {
+        SelectorPurpose.START_SESSION -> _state.value.selectedTeachingContext?.id?.toString()
+        SelectorPurpose.RESUME_WITH_ANOTHER_ACTIVITY ->
+            _state.value.activeSession?.teachingContextId?.toString()
+        SelectorPurpose.ASSIGN_EDITOR_PERIOD -> {
+            val sessionId = _state.value.editDraft?.sessionId
+            sequenceOf(_state.value.completedSession, _state.value.activeSession)
+                .filterNotNull()
+                .plus(_state.value.pendingClassificationSessions.asSequence())
+                .firstOrNull { it.id == sessionId }
+                ?.teachingContextId
+                ?.toString()
         }
     }
 

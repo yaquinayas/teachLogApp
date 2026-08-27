@@ -206,6 +206,11 @@ fun SessionDetailContent(
         item { Text("Detalle de sesión", style = MaterialTheme.typography.headlineSmall) }
         item {
             Text("${formatTime(session.startedAt)} – ${session.endedAt?.let(::formatTime) ?: "En curso"}")
+            session.teachingContext?.let { context ->
+                Text("Curso: ${context.course.name}")
+                Text("Grupo: ${context.group.name}")
+                Text("Periodo: ${context.period.label}")
+            }
             session.endedAt?.let { Text("Duración: ${formatDuration(Duration.between(session.startedAt, it))}") }
             classification?.let { value ->
                 val unclassified = value.unclassifiedIntervals.fold(Duration.ZERO) { total, interval ->

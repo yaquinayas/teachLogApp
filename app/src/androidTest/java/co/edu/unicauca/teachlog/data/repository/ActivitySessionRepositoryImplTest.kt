@@ -42,7 +42,8 @@ class ActivitySessionRepositoryImplTest {
         val activity = ActivityReference(UUID.randomUUID(), "Planeación")
         val startedAt = Instant.parse("2026-08-17T13:00:00Z")
 
-        val session = repository.startLiveSession("teacher-1", activity, startedAt)
+        val contextId = UUID.fromString("11111111-1111-4111-8111-111111111111")
+        val session = repository.startLiveSession("teacher-1", contextId, activity, startedAt)
 
         val stored = database.sessionDao().getSession(session.id.toString())
         val events = database.pendingEventDao().getPendingBatch("teacher-1", 50)
@@ -51,7 +52,10 @@ class ActivitySessionRepositoryImplTest {
         assertNotNull(stored)
         assertEquals(1, stored?.segments?.size)
         assertEquals(activity.id.toString(), stored?.segments?.single()?.activityDefinitionId)
+        assertEquals(contextId.toString(), stored?.session?.teachingContextId)
+        assertEquals(contextId, session.teachingContextId)
         assertEquals(listOf("SessionStarted", "ActivityStarted"), events.map { it.eventType })
+        assertTrue(events.first().payloadJson.contains("\"teaching_context_id\":\"$contextId\""))
         assertEquals(listOf(1L, 2L), events.map { it.sequenceNumber })
         assertEquals(3L, deviceState?.nextSequenceNumber)
     }
@@ -62,6 +66,7 @@ class ActivitySessionRepositoryImplTest {
         val activity = ActivityReference(UUID.randomUUID(), "Planeación")
         val session = repository.startLiveSession(
             "teacher-1",
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             activity,
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -109,6 +114,7 @@ class ActivitySessionRepositoryImplTest {
         val repository = ActivitySessionRepositoryImpl(database)
         val session = repository.startLiveSession(
             "teacher-1",
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Planeación"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -131,6 +137,7 @@ class ActivitySessionRepositoryImplTest {
         val repository = ActivitySessionRepositoryImpl(database)
         val session = repository.startLiveSession(
             "teacher-1",
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Planeación"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -159,6 +166,7 @@ class ActivitySessionRepositoryImplTest {
         val repository = ActivitySessionRepositoryImpl(database)
         val session = repository.startLiveSession(
             "teacher-1",
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Planeación"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -179,6 +187,7 @@ class ActivitySessionRepositoryImplTest {
         val repository = ActivitySessionRepositoryImpl(database)
         val session = repository.startLiveSession(
             "teacher-1",
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Planeación"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -202,6 +211,7 @@ class ActivitySessionRepositoryImplTest {
         val repository = ActivitySessionRepositoryImpl(database)
         val session = repository.startLiveSession(
             "teacher-1",
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Planeación"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -222,6 +232,7 @@ class ActivitySessionRepositoryImplTest {
         val repository = ActivitySessionRepositoryImpl(database)
         repository.startLiveSession(
             "teacher-1",
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Planeación"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -229,6 +240,7 @@ class ActivitySessionRepositoryImplTest {
         val result = runCatching {
             repository.startLiveSession(
                 "teacher-1",
+                java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
                 ActivityReference(UUID.randomUUID(), "Evaluación"),
                 Instant.parse("2026-08-17T14:00:00Z"),
             )

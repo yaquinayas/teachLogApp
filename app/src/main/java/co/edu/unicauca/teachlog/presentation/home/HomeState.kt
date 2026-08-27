@@ -4,6 +4,7 @@ import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
 import co.edu.unicauca.teachlog.domain.model.ActivitySession
 import co.edu.unicauca.teachlog.domain.model.DraftValidationError
 import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
+import co.edu.unicauca.teachlog.domain.model.TeachingContext
 import java.util.UUID
 import java.time.Duration
 import java.time.Instant
@@ -27,6 +28,9 @@ data class HomeState(
     val nowEpochMillis: Long = 0,
     val syncDisplayState: SyncDisplayState? = null,
     val isSelectorOpen: Boolean = false,
+    val isContextSelectorOpen: Boolean = false,
+    val teachingContexts: List<TeachingContext> = emptyList(),
+    val selectedTeachingContext: TeachingContext? = null,
     val selectorPurpose: SelectorPurpose = SelectorPurpose.START_SESSION,
     val search: String = "",
     val activities: List<ActivityDefinition> = emptyList(),

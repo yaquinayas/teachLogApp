@@ -35,6 +35,7 @@ class RetrospectiveDraftTest {
     fun incompleteDraftCanBeStoredButCannotBeSubmitted() {
         val draft = RetrospectiveDraft(
             id = UUID.randomUUID(),
+            teachingContextId = UUID.randomUUID(),
             zoneId = "America/Bogota",
             startedAt = Instant.parse("2026-08-17T13:00:00Z"),
             endedAt = Instant.parse("2026-08-17T15:00:00Z"),
@@ -51,6 +52,7 @@ class RetrospectiveDraftTest {
         val end = Instant.parse("2026-08-17T15:00:00Z")
         val draft = RetrospectiveDraft(
             id = UUID.randomUUID(),
+            teachingContextId = UUID.randomUUID(),
             zoneId = "America/Bogota",
             startedAt = start,
             endedAt = end,

@@ -36,6 +36,8 @@ fun SuggestionScreen(
         state = state,
         onNameChange = viewModel::updateName,
         onDescriptionChange = viewModel::updateDescription,
+        onSelectContext = viewModel::selectTeachingContext,
+        onSelectCategory = viewModel::selectCategory,
         onSubmit = viewModel::submit,
         onOpenForm = viewModel::openForm,
         onOpenList = viewModel::openList,
@@ -51,6 +53,8 @@ fun SuggestionContent(
     state: SuggestionState,
     onNameChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
+    onSelectContext: (co.edu.unicauca.teachlog.domain.model.TeachingContext) -> Unit,
+    onSelectCategory: (co.edu.unicauca.teachlog.domain.model.ActivityTaxonomyReference) -> Unit,
     onSubmit: () -> Unit,
     onOpenForm: () -> Unit,
     onOpenList: () -> Unit,
@@ -69,6 +73,34 @@ fun SuggestionContent(
                 if (state.editingId == null) "Sugerir una actividad" else "Editar sugerencia",
                 style = MaterialTheme.typography.headlineSmall,
             )
+            if (state.editingId == null) {
+                Text("Contexto académico", style = MaterialTheme.typography.titleMedium)
+                state.teachingContexts.forEach { context ->
+                    OutlinedButton(
+                        onClick = { onSelectContext(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        val selected = if (state.selectedTeachingContext?.id == context.id) {
+                            "Seleccionado: "
+                        } else ""
+                        Text("$selected${context.course.name} · ${context.group.name}")
+                    }
+                }
+                if (state.selectedTeachingContext != null) {
+                    Text("Categoría", style = MaterialTheme.typography.titleMedium)
+                    state.categories.forEach { category ->
+                        OutlinedButton(
+                            onClick = { onSelectCategory(category) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            val selected = if (state.selectedCategory?.id == category.id) {
+                                "Seleccionada: "
+                            } else ""
+                            Text("$selected${category.name}")
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = state.name,
                 onValueChange = onNameChange,
@@ -84,7 +116,9 @@ fun SuggestionContent(
             )
             Button(
                 onClick = onSubmit,
-                enabled = state.name.isNotBlank() && !state.isSaving,
+                enabled = state.name.isNotBlank() && !state.isSaving &&
+                    (state.editingId != null ||
+                        (state.selectedTeachingContext != null && state.selectedCategory != null)),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (state.isSaving) "Enviando…" else "Enviar sugerencia") }
             OutlinedButton(onClick = onOpenList, modifier = Modifier.fillMaxWidth()) {
@@ -144,6 +178,7 @@ private fun SuggestionCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(suggestion.proposedName, style = MaterialTheme.typography.titleMedium)
             suggestion.proposedDescription?.let { Text(it) }
+            Text("Categoría: ${suggestion.category.name}")
             Text(statusLabel(suggestion.status))
             suggestion.reviewComment?.let { Text("Comentario: $it") }
             if (suggestion.status == ActivitySuggestionStatus.PENDING) {

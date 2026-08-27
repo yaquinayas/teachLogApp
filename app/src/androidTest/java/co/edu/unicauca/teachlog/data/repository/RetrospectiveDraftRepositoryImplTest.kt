@@ -90,8 +90,14 @@ class RetrospectiveDraftRepositoryImplTest {
             events.map { Instant.ofEpochMilli(it.occurredAtEpochMillis) },
         )
         assertTrue(events.all { it.batchId == prepared.batchId.toString() })
+        assertTrue(
+            events.first().payloadJson.contains(
+                "\"teaching_context_id\":\"${draft.teachingContextId}\""
+            )
+        )
         assertEquals(CaptureMode.RETROSPECTIVE.name, storedSession?.session?.captureMode)
         assertEquals(SessionState.COMPLETED.name, storedSession?.session?.state)
+        assertEquals(draft.teachingContextId.toString(), storedSession?.session?.teachingContextId)
     }
 
     @Test
@@ -217,6 +223,7 @@ class RetrospectiveDraftRepositoryImplTest {
         val end = Instant.parse("2026-08-17T15:00:00Z")
         return RetrospectiveDraft(
             id = UUID.randomUUID(),
+            teachingContextId = UUID.fromString("11111111-1111-4111-8111-111111111111"),
             zoneId = "America/Bogota",
             startedAt = start,
             endedAt = end,
@@ -265,6 +272,7 @@ class RetrospectiveDraftRepositoryImplTest {
             return sessions.drop(offset).take(limit).map { session ->
                 ActivitySessionSummaryDto(
                     id = session.id,
+            teaching_context_id = "11111111-1111-4111-8111-111111111111",
                     state = session.state,
                     capture_mode = session.capture_mode,
                     started_at = session.started_at,
@@ -284,6 +292,7 @@ class RetrospectiveDraftRepositoryImplTest {
 
     private fun remoteSession(start: String, end: String?) = ActivitySessionDetailDto(
         id = UUID.randomUUID().toString(),
+            teaching_context_id = "11111111-1111-4111-8111-111111111111",
         teacher_id = TEACHER_ID,
         state = "Completed",
         capture_mode = "LIVE",

@@ -8,6 +8,9 @@ import co.edu.unicauca.teachlog.data.remote.api.ActivitySessionsApi
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySegmentDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
+import co.edu.unicauca.teachlog.data.remote.dto.AcademicGroupDto
+import co.edu.unicauca.teachlog.data.remote.dto.AcademicPeriodDto
+import co.edu.unicauca.teachlog.data.remote.dto.CourseDto
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import java.time.Instant
 import java.util.UUID
@@ -49,6 +52,9 @@ class SessionHistoryRepositoryImplTest {
         assertEquals(1, page.sessions.size)
         assertEquals(remote.id, page.sessions.single().id.toString())
         assertEquals(4L, page.sessions.single().version)
+        assertEquals("Programación I", page.sessions.single().teachingContext?.course?.name)
+        assertEquals("Grupo A", page.sessions.single().teachingContext?.group?.name)
+        assertEquals("Primer periodo 2026", page.sessions.single().teachingContext?.period?.label)
         assertEquals(1, api.detailRequests)
         assertEquals(1, database.sessionDao().countByTeacher(TEACHER_ID))
     }
@@ -57,6 +63,7 @@ class SessionHistoryRepositoryImplTest {
     fun pendingLocalSessionIsNotOverwrittenByRemoteDetail() = runBlocking {
         val local = ActivitySessionRepositoryImpl(database).startLiveSession(
             TEACHER_ID,
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Local"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -75,6 +82,7 @@ class SessionHistoryRepositoryImplTest {
         val sessionRepository = ActivitySessionRepositoryImpl(database)
         val session = sessionRepository.startLiveSession(
             TEACHER_ID,
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Local"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -96,6 +104,7 @@ class SessionHistoryRepositoryImplTest {
         val sessionRepository = ActivitySessionRepositoryImpl(database)
         val session = sessionRepository.startLiveSession(
             TEACHER_ID,
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Local"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -127,6 +136,7 @@ class SessionHistoryRepositoryImplTest {
         ): List<ActivitySessionSummaryDto> = details.drop(offset).take(limit).map { detail ->
             ActivitySessionSummaryDto(
                 id = detail.id,
+            teaching_context_id = "11111111-1111-4111-8111-111111111111",
                 state = detail.state,
                 capture_mode = detail.capture_mode,
                 started_at = detail.started_at,
@@ -150,6 +160,24 @@ class SessionHistoryRepositoryImplTest {
 
         fun detail(id: String, version: Long) = ActivitySessionDetailDto(
             id = id,
+            teaching_context_id = "11111111-1111-4111-8111-111111111111",
+            period = AcademicPeriodDto(
+                id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                code = "2026A",
+                label = "Primer periodo 2026",
+                start_date = "2026-01-01",
+                end_date = "2026-12-31",
+            ),
+            course = CourseDto(
+                id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                code = "PROG_I",
+                name = "Programación I",
+            ),
+            group = AcademicGroupDto(
+                id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                code = "A",
+                name = "Grupo A",
+            ),
             teacher_id = TEACHER_ID,
             state = "Completed",
             capture_mode = "LIVE",

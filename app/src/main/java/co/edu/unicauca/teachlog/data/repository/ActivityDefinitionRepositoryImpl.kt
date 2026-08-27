@@ -5,6 +5,7 @@ import co.edu.unicauca.teachlog.data.local.entity.ActivityDefinitionEntity
 import co.edu.unicauca.teachlog.data.remote.api.ActivityDefinitionsApi
 import co.edu.unicauca.teachlog.data.remote.dto.ActivityDefinitionDto
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
+import co.edu.unicauca.teachlog.domain.model.ActivityTaxonomyReference
 import co.edu.unicauca.teachlog.domain.repository.ActivityDefinitionRepository
 import java.time.Clock
 import java.time.Instant
@@ -19,35 +20,56 @@ class ActivityDefinitionRepositoryImpl(
         teacherId: String,
         search: String,
         offset: Int,
+        teachingContextId: String?,
     ): List<ActivityDefinition> {
         require(offset >= 0) { "Offset cannot be negative" }
         val normalizedSearch = search.trim()
         val remoteSearch = normalizedSearch.takeIf { it.length >= MIN_SEARCH_LENGTH }
 
         return runCatching {
-            api.getDefinitions(search = remoteSearch, limit = PAGE_SIZE, offset = offset)
+            val definitions = if (teachingContextId == null) {
+                api.getDefinitions(search = remoteSearch, limit = PAGE_SIZE, offset = offset)
+            } else {
+                api.getContextualDefinitions(
+                    teachingContextId = teachingContextId,
+                    search = remoteSearch,
+                    limit = PAGE_SIZE,
+                    offset = offset,
+                ).items
+            }
+            definitions
                 .also { definitions ->
                     val previousUsage = if (definitions.isEmpty()) {
                         emptyMap()
                     } else {
                         database.activityDefinitionDao()
-                            .getByIds(teacherId, definitions.map { it.id })
+                            .getByIds(
+                                teacherId,
+                                teachingContextId.orEmpty(),
+                                definitions.map { it.id },
+                            )
                             .associate { it.id to it.lastUsedAtEpochMillis }
                     }
                     database.activityDefinitionDao().upsertAll(
                         definitions.map {
                             it.toEntity(
                                 teacherId = teacherId,
+                                teachingContextId = teachingContextId.orEmpty(),
                                 cachedAtEpochMillis = clock.millis(),
                                 lastUsedAtEpochMillis = previousUsage[it.id],
                             )
                         }
                     )
                 }
-                .map { it.toDomain() }
+                .map { definition ->
+                    definition.toDomain().copy(
+                        teachingContextId = teachingContextId?.let(UUID::fromString)
+                    )
+                }
         }.getOrElse {
             database.activityDefinitionDao().getActivePage(
                 teacherId = teacherId,
+                teachingContextId = teachingContextId.orEmpty(),
                 search = normalizedSearch.takeIf { it.length >= MIN_SEARCH_LENGTH }.orEmpty(),
                 limit = PAGE_SIZE,
                 offset = offset,
@@ -55,20 +77,39 @@ class ActivityDefinitionRepositoryImpl(
         }
     }
 
-    override suspend fun getRecent(teacherId: String): List<ActivityDefinition> =
-        database.activityDefinitionDao().getRecent(teacherId, RECENT_LIMIT)
+    override suspend fun getRecent(
+        teacherId: String,
+        teachingContextId: String?,
+    ): List<ActivityDefinition> =
+        database.activityDefinitionDao().getRecent(
+            teacherId,
+            teachingContextId.orEmpty(),
+            RECENT_LIMIT,
+        )
             .map { it.toDomain() }
 
-    override suspend fun markUsed(teacherId: String, definitionId: String, usedAt: Instant) {
-        database.activityDefinitionDao().markUsed(teacherId, definitionId, usedAt.toEpochMilli())
+    override suspend fun markUsed(
+        teacherId: String,
+        definitionId: String,
+        usedAt: Instant,
+        teachingContextId: String?,
+    ) {
+        database.activityDefinitionDao().markUsed(
+            teacherId,
+            teachingContextId.orEmpty(),
+            definitionId,
+            usedAt.toEpochMilli(),
+        )
     }
 
     private fun ActivityDefinitionDto.toEntity(
         teacherId: String,
+        teachingContextId: String,
         cachedAtEpochMillis: Long,
         lastUsedAtEpochMillis: Long?,
     ) = ActivityDefinitionEntity(
         teacherId = teacherId,
+        teachingContextId = teachingContextId,
         id = id,
         code = code,
         name = name,
@@ -77,6 +118,12 @@ class ActivityDefinitionRepositoryImpl(
         updatedAt = updated_at,
         cachedAtEpochMillis = cachedAtEpochMillis,
         lastUsedAtEpochMillis = lastUsedAtEpochMillis,
+        modelId = model?.id,
+        modelCode = model?.code,
+        modelName = model?.name,
+        categoryId = category?.id,
+        categoryCode = category?.code,
+        categoryName = category?.name,
     )
 
     private fun ActivityDefinitionDto.toDomain() = ActivityDefinition(
@@ -85,6 +132,12 @@ class ActivityDefinitionRepositoryImpl(
         name = name,
         description = description,
         isActive = active,
+        model = model?.let {
+            ActivityTaxonomyReference(UUID.fromString(it.id), it.code, it.name)
+        },
+        category = category?.let {
+            ActivityTaxonomyReference(UUID.fromString(it.id), it.code, it.name)
+        },
     )
 
     private fun ActivityDefinitionEntity.toDomain() = ActivityDefinition(
@@ -93,7 +146,15 @@ class ActivityDefinitionRepositoryImpl(
         name = name,
         description = description,
         isActive = isActive,
+        teachingContextId = teachingContextId.takeIf(String::isNotEmpty)?.let(UUID::fromString),
+        model = taxonomy(modelId, modelCode, modelName),
+        category = taxonomy(categoryId, categoryCode, categoryName),
     )
+
+    private fun taxonomy(id: String?, code: String?, name: String?): ActivityTaxonomyReference? =
+        if (id != null && code != null && name != null) {
+            ActivityTaxonomyReference(UUID.fromString(id), code, name)
+        } else null
 
     private companion object {
         const val PAGE_SIZE = 20

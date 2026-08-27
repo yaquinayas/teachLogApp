@@ -11,7 +11,14 @@ object DatabaseFactory {
             context.applicationContext,
             TeachLogDatabase::class.java,
             DATABASE_NAME,
-        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        ).addMigrations(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+        ).fallbackToDestructiveMigration(dropAllTables = true).build()
 
     private const val DATABASE_NAME = "teachlog.db"
 
@@ -102,6 +109,67 @@ object DatabaseFactory {
             db.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_retrospective_periods_draftId` " +
                     "ON `retrospective_periods` (`draftId`)"
+            )
+        }
+    }
+
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `teaching_contexts` (" +
+                    "`teacherId` TEXT NOT NULL, `id` TEXT NOT NULL, " +
+                    "`periodId` TEXT NOT NULL, `periodCode` TEXT NOT NULL, " +
+                    "`periodLabel` TEXT NOT NULL, `periodStartDate` TEXT NOT NULL, " +
+                    "`periodEndDate` TEXT NOT NULL, `courseId` TEXT NOT NULL, " +
+                    "`courseCode` TEXT NOT NULL, `courseName` TEXT NOT NULL, " +
+                    "`groupId` TEXT NOT NULL, `groupCode` TEXT NOT NULL, " +
+                    "`groupName` TEXT NOT NULL, `cachedAtEpochMillis` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`teacherId`, `id`))"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_teaching_contexts_teacherId` " +
+                    "ON `teaching_contexts` (`teacherId`)"
+            )
+        }
+    }
+
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `teachingContextId` TEXT")
+        }
+    }
+
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `activity_definitions_new` (" +
+                    "`teacherId` TEXT NOT NULL, `teachingContextId` TEXT NOT NULL, " +
+                    "`id` TEXT NOT NULL, `code` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                    "`description` TEXT, `isActive` INTEGER NOT NULL, " +
+                    "`updatedAt` TEXT NOT NULL, `cachedAtEpochMillis` INTEGER NOT NULL, " +
+                    "`lastUsedAtEpochMillis` INTEGER, `modelId` TEXT, `modelCode` TEXT, " +
+                    "`modelName` TEXT, `categoryId` TEXT, `categoryCode` TEXT, " +
+                    "`categoryName` TEXT, PRIMARY KEY(`teacherId`, `teachingContextId`, `id`))"
+            )
+            db.execSQL(
+                "INSERT INTO `activity_definitions_new` (" +
+                    "`teacherId`, `teachingContextId`, `id`, `code`, `name`, `description`, " +
+                    "`isActive`, `updatedAt`, `cachedAtEpochMillis`, `lastUsedAtEpochMillis`) " +
+                    "SELECT `teacherId`, '', `id`, `code`, `name`, `description`, `isActive`, " +
+                    "`updatedAt`, `cachedAtEpochMillis`, `lastUsedAtEpochMillis` " +
+                    "FROM `activity_definitions`"
+            )
+            db.execSQL("DROP TABLE `activity_definitions`")
+            db.execSQL("ALTER TABLE `activity_definitions_new` RENAME TO `activity_definitions`")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS " +
+                    "`index_activity_definitions_teacherId_teachingContextId_isActive_name` " +
+                    "ON `activity_definitions` (`teacherId`, `teachingContextId`, `isActive`, `name`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS " +
+                    "`index_activity_definitions_teacherId_teachingContextId_lastUsedAtEpochMillis` " +
+                    "ON `activity_definitions` (`teacherId`, `teachingContextId`, `lastUsedAtEpochMillis`)"
             )
         }
     }

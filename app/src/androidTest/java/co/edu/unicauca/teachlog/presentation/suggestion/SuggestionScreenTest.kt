@@ -9,7 +9,13 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import co.edu.unicauca.teachlog.domain.model.ActivitySuggestion
 import co.edu.unicauca.teachlog.domain.model.ActivitySuggestionStatus
+import co.edu.unicauca.teachlog.domain.model.AcademicGroup
+import co.edu.unicauca.teachlog.domain.model.AcademicPeriod
+import co.edu.unicauca.teachlog.domain.model.ActivityTaxonomyReference
+import co.edu.unicauca.teachlog.domain.model.Course
+import co.edu.unicauca.teachlog.domain.model.TeachingContext
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import org.junit.Rule
 import org.junit.Test
@@ -21,12 +27,24 @@ class SuggestionScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun formOnlyRequestsNameAndOptionalDescription() {
-        composeRule.setContent { content(SuggestionState()) }
+    fun formRequiresContextCategoryNameAndOptionalDescription() {
+        val context = teachingContext()
+        val category = ActivityTaxonomyReference(UUID.randomUUID(), "DESIGN", "Diseño")
+        composeRule.setContent {
+            content(
+                SuggestionState(
+                    teachingContexts = listOf(context),
+                    selectedTeachingContext = context,
+                    categories = listOf(category),
+                )
+            )
+        }
 
         composeRule.onNodeWithText("Sugerir una actividad").assertIsDisplayed()
         composeRule.onNodeWithText("Nombre").assertIsDisplayed()
         composeRule.onNodeWithText("Descripción opcional").assertIsDisplayed()
+        composeRule.onNodeWithText("Seleccionado: Programación I · Grupo A").assertIsDisplayed()
+        composeRule.onNodeWithText("Diseño").assertIsDisplayed()
         composeRule.onNodeWithText("Mis sugerencias").assertIsDisplayed()
     }
 
@@ -60,6 +78,8 @@ class SuggestionScreenTest {
         state = state,
         onNameChange = {},
         onDescriptionChange = {},
+        onSelectContext = {},
+        onSelectCategory = {},
         onSubmit = {},
         onOpenForm = {},
         onOpenList = {},
@@ -76,6 +96,13 @@ class SuggestionScreenTest {
     ) = ActivitySuggestion(
         id = UUID.randomUUID(),
         teacherId = UUID.randomUUID(),
+        teachingContextId = UUID.randomUUID(),
+        category = co.edu.unicauca.teachlog.domain.model.ActivityTaxonomyReference(
+            UUID.randomUUID(), "DESIGN", "Diseño"
+        ),
+        model = co.edu.unicauca.teachlog.domain.model.ActivityTaxonomyReference(
+            UUID.randomUUID(), "ADDIE", "ADDIE"
+        ),
         proposedName = name,
         proposedDescription = null,
         status = status,
@@ -83,5 +110,18 @@ class SuggestionScreenTest {
         createdActivityDefinitionId = null,
         createdAt = Instant.parse("2026-08-17T13:00:00Z"),
         updatedAt = Instant.parse("2026-08-17T13:00:00Z"),
+    )
+
+    private fun teachingContext() = TeachingContext(
+        id = UUID.randomUUID(),
+        period = AcademicPeriod(
+            UUID.randomUUID(),
+            "2026A",
+            "Primer periodo 2026",
+            LocalDate.parse("2026-01-01"),
+            LocalDate.parse("2026-12-31"),
+        ),
+        course = Course(UUID.randomUUID(), "PROG_I", "Programación I"),
+        group = AcademicGroup(UUID.randomUUID(), "A", "Grupo A"),
     )
 }

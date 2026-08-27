@@ -9,6 +9,9 @@ import co.edu.unicauca.teachlog.data.remote.dto.ActivitySegmentDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
 import co.edu.unicauca.teachlog.data.remote.dto.StoredActivityEventDto
+import co.edu.unicauca.teachlog.data.remote.dto.AcademicGroupDto
+import co.edu.unicauca.teachlog.data.remote.dto.AcademicPeriodDto
+import co.edu.unicauca.teachlog.data.remote.dto.CourseDto
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -59,6 +62,8 @@ class ActiveSessionRecoveryRepositoryImplTest {
         assertEquals("PAUSED", stored?.session?.state)
         assertEquals(1, stored?.segments?.size)
         assertEquals(1, stored?.pauses?.size)
+        assertEquals("Programación I", stored?.session?.courseName)
+        assertEquals("Grupo A", stored?.session?.groupName)
         assertEquals(null, stored?.pauses?.single()?.endedAtEpochMillis)
         assertTrue(database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).isEmpty())
     }
@@ -130,6 +135,24 @@ class ActiveSessionRecoveryRepositoryImplTest {
         const val TEACHER_ID = "11111111-1111-4111-8111-111111111111"
         val ACTIVE_SESSION = ActivitySessionDetailDto(
             id = "22222222-2222-4222-8222-222222222222",
+            teaching_context_id = "11111111-1111-4111-8111-111111111111",
+            period = AcademicPeriodDto(
+                id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                code = "2026A",
+                label = "Primer periodo 2026",
+                start_date = "2026-01-01",
+                end_date = "2026-12-31",
+            ),
+            course = CourseDto(
+                id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                code = "PROG_I",
+                name = "Programación I",
+            ),
+            group = AcademicGroupDto(
+                id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                code = "A",
+                name = "Grupo A",
+            ),
             teacher_id = TEACHER_ID,
             state = "Paused",
             capture_mode = "LIVE",

@@ -19,6 +19,15 @@ data class ActivityDefinition(
     val name: String,
     val description: String?,
     val isActive: Boolean,
+    val teachingContextId: UUID? = null,
+    val model: ActivityTaxonomyReference? = null,
+    val category: ActivityTaxonomyReference? = null,
+)
+
+data class ActivityTaxonomyReference(
+    val id: UUID,
+    val code: String,
+    val name: String,
 )
 
 data class ActivityReference(
@@ -48,10 +57,15 @@ data class ActivitySession(
     val segments: List<ActivitySegment>,
     val pauses: List<SessionPause>,
     val version: Long?,
+    val teachingContextId: UUID? = null,
+    val teachingContext: TeachingContext? = null,
 )
 
 sealed interface ActivityEvent {
-    data class SessionStarted(val captureMode: CaptureMode) : ActivityEvent
+    data class SessionStarted(
+        val captureMode: CaptureMode,
+        val teachingContextId: UUID?,
+    ) : ActivityEvent
     data class ActivityStarted(
         val segmentId: UUID,
         val activityDefinitionId: UUID,

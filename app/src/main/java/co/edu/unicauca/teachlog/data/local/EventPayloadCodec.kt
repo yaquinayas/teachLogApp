@@ -24,6 +24,9 @@ class EventPayloadCodec {
         when (event) {
             is ActivityEvent.SessionStarted -> {
                 put("capture_mode", event.captureMode.name)
+                event.teachingContextId?.let {
+                    put("teaching_context_id", it.toString())
+                }
             }
             is ActivityEvent.ActivityStarted -> {
                 put("segment_id", event.segmentId.toString())

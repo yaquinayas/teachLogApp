@@ -187,6 +187,7 @@ class SessionEditDraftRepositoryImplTest {
         markLifecycleEventsSynced()
         val conflict = ActivitySessionSummaryDto(
             id = UUID.randomUUID().toString(),
+            teaching_context_id = "11111111-1111-4111-8111-111111111111",
             state = "Completed",
             capture_mode = "LIVE",
             started_at = "2026-08-17T14:00:00Z",
@@ -212,6 +213,7 @@ class SessionEditDraftRepositoryImplTest {
     private suspend fun completedSession() = ActivitySessionRepositoryImpl(database).let { repository ->
         val session = repository.startLiveSession(
             TEACHER_ID,
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Planeación"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )

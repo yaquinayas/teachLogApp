@@ -11,6 +11,10 @@ import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.ActivitySegment
 import co.edu.unicauca.teachlog.domain.model.ActivitySession
+import co.edu.unicauca.teachlog.domain.model.AcademicGroup
+import co.edu.unicauca.teachlog.domain.model.AcademicPeriod
+import co.edu.unicauca.teachlog.domain.model.Course
+import co.edu.unicauca.teachlog.domain.model.TeachingContext
 import co.edu.unicauca.teachlog.domain.model.CaptureMode
 import co.edu.unicauca.teachlog.domain.model.SessionPause
 import co.edu.unicauca.teachlog.domain.model.SessionState
@@ -20,6 +24,7 @@ import co.edu.unicauca.teachlog.domain.repository.LocalSessionHistory
 import co.edu.unicauca.teachlog.domain.repository.SessionHistoryRepository
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -107,6 +112,18 @@ class SessionHistoryRepositoryImpl(
                     startedAtEpochMillis = Instant.parse(remote.started_at).toEpochMilli(),
                     endedAtEpochMillis = remote.ended_at?.let(Instant::parse)?.toEpochMilli(),
                     version = remote.version,
+                    teachingContextId = remote.teaching_context_id,
+                    periodId = remote.period?.id,
+                    periodCode = remote.period?.code,
+                    periodLabel = remote.period?.label,
+                    periodStartDate = remote.period?.start_date,
+                    periodEndDate = remote.period?.end_date,
+                    courseId = remote.course?.id,
+                    courseCode = remote.course?.code,
+                    courseName = remote.course?.name,
+                    groupId = remote.group?.id,
+                    groupCode = remote.group?.code,
+                    groupName = remote.group?.name,
                 )
             )
             database.sessionDao().deleteSegments(remote.id)
@@ -174,7 +191,33 @@ class SessionHistoryRepositoryImpl(
             )
         },
         version = session.version,
+        teachingContextId = session.teachingContextId?.let(UUID::fromString),
+        teachingContext = session.toTeachingContext(),
     )
+
+    private fun SessionEntity.toTeachingContext(): TeachingContext? {
+        val contextId = teachingContextId ?: return null
+        return TeachingContext(
+            id = UUID.fromString(contextId),
+            period = AcademicPeriod(
+                id = UUID.fromString(periodId ?: return null),
+                code = periodCode ?: return null,
+                label = periodLabel ?: return null,
+                startDate = LocalDate.parse(periodStartDate ?: return null),
+                endDate = LocalDate.parse(periodEndDate ?: return null),
+            ),
+            course = Course(
+                id = UUID.fromString(courseId ?: return null),
+                code = courseCode ?: return null,
+                name = courseName ?: return null,
+            ),
+            group = AcademicGroup(
+                id = UUID.fromString(groupId ?: return null),
+                code = groupCode ?: return null,
+                name = groupName ?: return null,
+            ),
+        )
+    }
 
     private fun List<String>.toDisplayState(): SessionSyncState? = when {
         any { it == "ERROR" } -> SessionSyncState.ERROR

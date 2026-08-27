@@ -1,5 +1,5 @@
 ROADMAP DE DESARROLLO — TEACHLOG
-Actualizado: 2026-08-16
+Actualizado: 2026-08-23
 
 1. BASE DEL PLAN
 
@@ -7,9 +7,20 @@ Documentos analizados:
 - AGENTS.md: alcance funcional y principios UX acordados.
 - initialState.txt: estado técnico actual de la aplicación.
 - mapNavStates.txt: mapa de navegación y estados.
-- requirements.txt: contrato vigente del Activity Tracking Service.
+- requirements.txt: contrato anterior consolidado del Activity Tracking Service.
 - updateRequirementsBackend.txt: actualización del contrato backend usada para
-  consolidar requirements.txt.
+  validar el impacto de los Sprints backend completados.
+
+Resultado de la validación del 2026-08-23:
+- El contrato incorpora contexto académico obligatorio en `SessionStarted`,
+  catálogo contextual, jerarquía pedagógica y contexto/categoría obligatorios
+  para crear sugerencias.
+- La adaptación se gestiona mediante la Fase 11. Ya están implementados los
+  modelos, API, caché de contextos, selección LIVE y persistencia del contexto
+  en sesiones/eventos.
+- `requirements.txt` describe el contrato anterior; para esta adaptación la
+  fuente vigente es `updateRequirementsBackend.txt`.
+- El Sprint 7 y `GET /reports/effort` permanecen fuera del alcance actual.
 
 Estado de partida:
 - Aplicación Android con Kotlin y Jetpack Compose.
@@ -52,8 +63,23 @@ Confirmado por el contrato backend vigente:
 - Una sesión puede quedar COMPLETED con clasificación pendiente. En ese caso la
   aplicación abre el editor temporal y mantiene la acción Completar disponible
   si el usuario sale del editor.
+- `SessionStarted` requiere `teaching_context_id`; el contexto es inmutable y no
+  se repite en eventos posteriores.
+- El catálogo docente debe consultarse con `teaching_context_id` y su respuesta
+  contextual usa `{ items, limit, offset }`.
+- Crear una sugerencia requiere `teaching_context_id` y `category_id`.
 
 Elementos transversales todavía por definir:
+- ✅ Decisión tomada: mientras la aplicación no esté en producción no se garantiza
+  compatibilidad de datos locales entre esquemas. Room puede recrear la base ante
+  cambios incompatibles; los datos de prueba previos pueden eliminarse.
+- ✅ Decisión tomada: la app solo usa contextos que administración mantiene
+  seleccionables mediante `GET /users/me/teaching-contexts`. El registro
+  RETROSPECTIVE se limita a esos contextos y a fechas contenidas en su periodo;
+  no se consulta ni se expone un catálogo de contextos inactivos.
+- ✅ Decisión tomada: el flujo RETROSPECTIVE usa el mismo `SessionStarted` y el
+  mismo catálogo contextual que el flujo LIVE.
+- ⚠️ Definir la UX de contexto académico para registro retrospectivo y sugerencias.
 - ✅ Decisión tomada: URLs locales confirmadas; producción usará URLs de Cloud
   Run suministradas mediante configuración de ambiente. Pendiente de implementar.
 - ✅ Decisión tomada: el servicio de identidad renueva credenciales mediante
@@ -254,6 +280,12 @@ Trabajo:
    contractual de esta fase.
 11. ✅ Enviar eventos ordenables mediante occurred_at y sequence_number, sin
    depender del orden del arreglo.
+12. ✅ Persistir `teaching_context_id` de forma inmutable en la sesión local y
+   migrar Room 5→6. Las sesiones heredadas conservan null hasta reconciliarse.
+13. ✅ Incluir `teaching_context_id` solo en `SessionStarted` para sesiones LIVE y
+   conservarlo en la outbox durante reintentos.
+14. ✅ Adaptar los mapeos y persistencia de detalle para periodo, curso y grupo
+   completos mediante el esquema Room 9.
 
 Dependencias:
 - JWT vigente con permiso teacher; teacher_id se deriva de sub y no se envía.
@@ -286,6 +318,7 @@ Criterio de cierre:
 - ✅ Un fallo HTTP o de transporte no elimina eventos ni bloquea el registro local.
 - ⬜ No se muestran mensajes HTTP técnicos al usuario. Se validará al integrar el
   estado de sincronización en la UI.
+- ⬜ Todas las rutas LIVE y RETROSPECTIVE generan sesiones con contexto válido.
 
 FASE 3 — Home y sesión en vivo básica
 
@@ -309,6 +342,10 @@ Trabajo:
    previo. El editor completo corresponde a la Fase 5.
 8. ✅ Mantener visibles de forma discreta los estados Pendiente de sincronizar,
    Sincronizado y Requiere revisión.
+9. ✅ Obtener y seleccionar explícitamente un contexto antes de iniciar una
+   sesión LIVE, incluyendo estados sin contextos, uno o varios contextos.
+10. ✅ Validar localmente que el instante pertenezca al periodo del contexto,
+   usando la zona del Clock y límites de fecha inclusivos.
 
 Elementos por definir:
 - ✅ Decisión tomada: al finalizar se persiste primero `SessionCompleted`. Después
@@ -331,6 +368,7 @@ Criterio de cierre:
 - ✅ No se envía información al backend cada segundo.
 - ✅ El flujo funciona sin conexión y sincroniza al recuperarla mediante trabajo
   único persistente y trabajo periódico cada 15 minutos con red disponible.
+- ⬜ El inicio usa exclusivamente actividades disponibles para el contexto.
 
 FASE 4 — Catálogo y selector reutilizable de actividades
 
@@ -338,8 +376,9 @@ Objetivo:
 Permitir seleccionar y cambiar actividades con baja fricción.
 
 Trabajo:
-1. ✅ Integrar el catálogo oficial de actividades mediante API, caché Room por
-   docente, paginación y fallback offline.
+1. ✅ Adaptar el catálogo oficial a `teaching_context_id`, respuesta
+   `{ items, limit, offset }`, metadatos modelo/categoría y caché aislada por
+   docente y contexto mediante migración Room 6→7.
 2. ✅ Crear un selector reutilizable con búsqueda, recientes, listado completo,
    debounce de 300 ms y carga incremental.
 3. ✅ Abrirlo desde inicio, sesión pausada y editor temporal. Durante una sesión
@@ -350,7 +389,8 @@ Trabajo:
 6. ✅ Al reanudar, continuar con la actividad anterior o seleccionar otra.
 
 Dependencias:
-- GET /activity-definitions y GET /activity-definitions/{id}, ya documentados.
+- GET /users/me/teaching-contexts y GET /activity-definitions con
+  teaching_context_id, ya documentados.
 
 Elementos por definir:
 - ✅ Decisión tomada: catálogo persistido en Room; se actualiza al abrir el
@@ -363,6 +403,7 @@ Elementos por definir:
   debounce de 300 ms a partir de 2 caracteres.
 
 Criterio de cierre:
+- ✅ El selector LIVE solo ofrece actividades disponibles para el contexto seleccionado.
 - ✅ El selector se reutiliza en todos los puntos previstos.
 - ✅ Cambiar actividad genera una nueva distribución interna sin mostrar términos técnicos.
 - ✅ Las actividades recientes reducen pasos y no requieren favoritos.
@@ -440,6 +481,9 @@ Trabajo:
 6. ✅ Informar el periodo en conflicto y mantener el formulario abierto para
    revisar los horarios o cancelar sin modificar sesiones existentes.
 7. ✅ No modificar automáticamente sesiones existentes.
+8. ✅ Asociar el borrador retrospectivo a un contexto seleccionable, validar el
+   intervalo contra su periodo, usar catálogo contextual y enviar el contexto
+   en `SessionStarted`.
 
 Dependencias:
 - GET /activity-sessions con started_from/started_to para apoyar la consulta de
@@ -461,9 +505,11 @@ Elementos por definir:
   Horas inexistentes se rechazan. En el MVP una hora ambigua usa el primer offset
   válido; la selección explícita se traslada a trabajo futuro. Un cambio posterior
   de zona del dispositivo no reinterpreta los instantes guardados.
+- ✅ Decisión tomada: no se consultan contextos históricos/inactivos. La fecha
+  debe pertenecer a un contexto retornado como seleccionable por backend.
 
 Criterio de cierre:
-- ✅ Se registra un periodo pasado válido.
+- ✅ Se registra un periodo pasado válido con contexto y catálogo contextual.
 - ✅ Los conflictos se muestran antes de guardar.
 - ✅ El registro retrospectivo queda distinguible de una edición.
 
@@ -487,6 +533,8 @@ Trabajo:
 6. ✅ Aplicar las mismas invariantes temporales y validaciones de solapamiento
    contra Room y `GET /activity-sessions`. Sin red se conserva el flujo offline;
    ante conflicto se mantiene el borrador y se muestra el rango conflictivo.
+7. ✅ Conservar y mostrar contexto, periodo, curso y grupo del detalle remoto, y
+   usar su contexto al consultar actividades para una corrección.
 
 Dependencias:
 - GET /activity-sessions y GET /activity-sessions/{session_id}, ya documentados.
@@ -507,7 +555,7 @@ Elementos por definir:
   modifica. Backend no devuelve la nueva versión en la respuesta del batch.
 
 Criterio de cierre:
-- ✅ El historial refleja sesiones sincronizadas y pendientes según la estrategia acordada.
+- ✅ El historial refleja sesiones sincronizadas y pendientes con contexto académico.
 - ✅ Una sesión finalizada puede corregirse.
 - ✅ Las correcciones no crean solapamientos ni rangos inválidos.
 
@@ -533,6 +581,8 @@ Trabajo:
 7. ✅ Incluir sesiones sin clasificar con acción Completar, sesiones sin finalizar
    mediante el bloque de recuperación y el requisito de encuesta con navegación
    al flujo de onboarding.
+8. ✅ Importar y conservar contexto, periodo, curso y grupo al recuperar una
+   sesión remota activa.
 
 Dependencias:
 - Umbral cliente configurable `SESSION_RECOVERY_THRESHOLD_HOURS`, inicialmente 4.
@@ -556,6 +606,7 @@ Criterio de cierre:
 - ✅ Reiniciar el proceso no pierde una sesión abierta.
 - ✅ La recuperación mantiene los identificadores y timestamps originales.
 - ✅ Home muestra pendientes accionables sin crear una sección global adicional.
+- ✅ La sesión recuperada mantiene el contexto remoto original completo.
 
 FASE 9 — Perfil y cierre de sesión
 
@@ -600,13 +651,13 @@ Permitir proponer una actividad cuando no existe en el catálogo.
 
 Trabajo:
 1. ✅ Añadir “Sugerir una actividad” dentro del selector.
-2. ✅ Solicitar únicamente nombre y descripción.
-3. ✅ Enviar la sugerencia y mostrar estado pendiente.
+2. ✅ Solicitar nombre y descripción dentro de un contexto y categoría válidos.
+3. ✅ Enviar `teaching_context_id` y `category_id` y mostrar estado pendiente.
 4. ✅ No agregarla automáticamente al catálogo.
 5. ✅ Contemplar Pending, Approved, Rejected y Cancelled, disponibles en consulta.
 
 Dependencias:
-- POST, GET, PATCH y DELETE /activity-suggestions, ya documentados.
+- Sugerencias, contextos y categorías/modelos pedagógicos documentados.
 
 Elementos por definir:
 - ✅ Decisión tomada: no se solicitará justificación y no se ampliará el payload
@@ -622,12 +673,43 @@ Elementos por definir:
   `GET /activity-definitions`.
 - ✅ Decisión tomada: “Sugerir una actividad” abre nombre y descripción opcional;
   el mismo flujo ofrece “Mis sugerencias” paginadas de 20 en orden descendente.
+- ✅ Decisión tomada: las categorías se derivan de los metadatos del catálogo
+  contextual. No se requieren las rutas jerárquicas separadas para este flujo.
 
 Criterio de cierre:
-- ✅ La sugerencia se envía sin alterar el catálogo oficial.
+- ✅ La sugerencia se envía con contexto y categoría sin alterar el catálogo oficial.
 - ✅ La UI presenta estados comprensibles sin exponer detalles técnicos.
 
-FASE 11 — Endurecimiento del MVP
+FASE 11 — Adaptación al contexto académico del backend
+
+Objetivo:
+Cerrar los puntos reabiertos por el contrato académico antes del endurecimiento.
+
+Trabajo:
+1. ✅ Implementar modelos, API, repositorio y caché Room de contextos académicos,
+   aislados por docente y con fallback local.
+2. ✅ Asociar contexto a sesiones, borradores retrospectivos y caché contextual.
+   Room usa esquema 9 y puede recrear datos preproducción ante cambios incompatibles.
+3. ✅ Adaptar catálogo, retrospectiva, historial y recuperación según las fases
+   4, 6, 7 y 8; LIVE y RETROSPECTIVE persisten y envían contexto.
+4. ✅ Adaptar sugerencias para contexto y categoría obligatorios.
+5. ✅ Ejecutar pruebas unitarias, Room, repositorios y Compose para contextos y
+   catálogo. `connectedDebugAndroidTest` completó 52 pruebas sin fallos ni
+   omisiones en `Medium_Phone_API_36.1` el 2026-08-23.
+6. ⬜ Validar el flujo integrado contra `localhost:8082`. Reintento del 2026-08-23:
+   servicio todavía no disponible en el puerto 8082 (`HTTP 000`).
+
+Decisión contractual:
+- ✅ RETROSPECTIVE usa únicamente contextos seleccionables retornados por backend;
+  no requiere `include_inactive` ni un endpoint histórico.
+
+Criterio de cierre:
+- ✅ Ninguna sesión nueva se genera sin contexto válido.
+- ✅ El catálogo y las sugerencias respetan contexto, modelo y categoría.
+- ✅ Las sesiones locales y remotas conservan el contexto sin pérdida de datos.
+- ⬜ Las fases reabiertas recuperan sus criterios de cierre.
+
+FASE FUTURA — Endurecimiento del MVP (no de momento)
 
 Objetivo:
 Validar el conjunto completo antes de distribución.
@@ -693,6 +775,9 @@ Hito 4 — Consulta y recuperación:
 Fases 7 y 8.
 
 Hito 5 — Funciones complementarias y estabilización:
-Fases 9, 10 y 11.
+Fases 9 y 10.
+
+Hito 6 — Adaptación al contrato académico:
+Fase 11. Debe completarse antes del endurecimiento futuro.
 
 No debe iniciarse una fase que dependa de contratos backend inexistentes. Si un contrato sigue pendiente, se puede trabajar en modelos, reglas y UI con dobles de prueba, pero no declarar el flujo integrado como terminado.

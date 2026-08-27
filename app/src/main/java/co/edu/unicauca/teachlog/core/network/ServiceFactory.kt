@@ -7,6 +7,7 @@ import co.edu.unicauca.teachlog.data.remote.api.ActivitySuggestionsApi
 import co.edu.unicauca.teachlog.data.remote.api.FormsApi
 import co.edu.unicauca.teachlog.data.remote.api.OnboardingApi
 import co.edu.unicauca.teachlog.data.remote.api.TrackingEventsApi
+import co.edu.unicauca.teachlog.data.remote.api.TeachingContextsApi
 
 //Regitro de APIs
 object ServiceFactory {
@@ -37,5 +38,9 @@ object ServiceFactory {
 
     fun provideActivitySuggestionsApi(): ActivitySuggestionsApi {
         return ApiClient.trackingRetrofit.create(ActivitySuggestionsApi::class.java)
+    }
+
+    fun provideTeachingContextsApi(): TeachingContextsApi {
+        return ApiClient.trackingRetrofit.create(TeachingContextsApi::class.java)
     }
 }

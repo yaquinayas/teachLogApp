@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 @Serializable
 data class ActivitySessionSummaryDto(
     val id: String,
+    val teaching_context_id: String,
     val state: String,
     val capture_mode: String,
     val started_at: String,
@@ -18,6 +19,10 @@ data class ActivitySessionSummaryDto(
 data class ActivitySessionDetailDto(
     val id: String,
     val teacher_id: String,
+    val teaching_context_id: String,
+    val period: AcademicPeriodDto? = null,
+    val course: CourseDto? = null,
+    val group: AcademicGroupDto? = null,
     val state: String,
     val capture_mode: String,
     val started_at: String,

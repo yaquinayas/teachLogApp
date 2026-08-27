@@ -5,6 +5,10 @@ Este documento describe el contrato HTTP que debe cumplir la aplicación móvil
 para autenticarse, enviar eventos, consultar sesiones, usar el catálogo,
 gestionar onboarding y proponer actividades al backend actual.
 
+Estado documentado: Sprints 1, 2, 3, 4 y 6 completados. El Sprint 5 corresponde
+al frontend móvil. El Sprint 7 está planificado, pero sus reportes todavía no
+están implementados.
+
 
 1. ENDPOINTS DISPONIBLES
 =======================
@@ -71,8 +75,7 @@ Todo evento debe incluir:
       "device_id": "texto",
       "sequence_number": 1,
       "occurred_at": "2026-08-12T14:00:00Z",
-      "event_type": "SessionStarted",
-      "capture_mode": "LIVE"
+      "event_type": "SessionStarted"
     }
 
 - event_id: UUID único e inmutable del evento. Debe generarse una sola vez en
@@ -110,13 +113,34 @@ el funcionamiento offline-first. No se deben regenerar al reintentar.
       "device_id": "mobile-installation-01",
       "sequence_number": 1,
       "occurred_at": "2026-08-12T14:00:00Z",
-      "event_type": "SessionStarted"
+      "event_type": "SessionStarted",
+      "capture_mode": "LIVE",
+      "teaching_context_id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
     }
 
 SessionStarted debe ser el primer evento cronológico de una sesión nueva. La
 sesión se crea implícitamente; no existe un endpoint separado para crearla.
 capture_mode acepta LIVE o RETROSPECTIVE. Si se omite se utiliza LIVE para
 compatibilidad. El valor pertenece a la sesión y no puede cambiarse después.
+
+El flujo RETROSPECTIVE utiliza este mismo contrato de SessionStarted: no existe
+una ruta ni un payload alternativo para contextos históricos. El cliente debe
+enviar teaching_context_id y un occurred_at comprendido dentro del periodo
+académico de ese contexto.
+
+teaching_context_id es obligatorio y debe corresponder a uno de los contextos
+asignados al docente autenticado. El contexto queda almacenado de forma
+inmutable en la sesión; los eventos posteriores no deben repetirlo. El
+occurred_at de SessionStarted debe estar dentro del periodo académico del
+contexto, incluidos sus límites.
+
+Para obtener el contexto antes de iniciar la sesión, usar:
+
+    GET /users/me/teaching-contexts
+
+El backend acepta la sincronización tardía si el contexto, periodo, curso o
+grupo fueron inactivados después de generar el evento, siempre que el contexto
+exista, pertenezca al docente y occurred_at esté dentro del periodo.
 
 
 4.2 Iniciar o cambiar la actividad activa
@@ -133,8 +157,13 @@ compatibilidad. El valor pertenece a la sesión y no puede cambiarse después.
     }
 
 - segment_id: UUID nuevo para el segmento que comienza.
-- activity_definition_id: UUID de una actividad existente en el catálogo de la
-  base de datos.
+- activity_definition_id: UUID de una actividad obtenida mediante la consulta
+  contextual GET /activity-definitions?teaching_context_id=<UUID>.
+
+El backend valida que la actividad haya estado asignada al periodo y grupo del
+contexto de la sesión. Una disponibilidad existente pero actualmente inactiva
+se acepta para sincronización offline tardía; una actividad que nunca estuvo
+disponible en ese contexto se rechaza.
 
 La sesión debe estar activa. Si ya había un segmento abierto, este se cierra en
 occurred_at y se crea el nuevo segmento.
@@ -279,7 +308,9 @@ puede descartarla únicamente de su almacenamiento local.
           "device_id": "mobile-installation-01",
           "sequence_number": 1,
           "occurred_at": "2026-08-12T14:00:00Z",
-          "event_type": "SessionStarted"
+          "event_type": "SessionStarted",
+          "capture_mode": "LIVE",
+          "teaching_context_id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
         },
         {
           "event_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2",
@@ -390,6 +421,10 @@ informativo y puede ampliarse sin cambiar el contrato.
 - No enviar un arreglo events vacío.
 - En una sesión nueva, garantizar que SessionStarted sea el primer evento al
   ordenar por occurred_at y sequence_number.
+- Conservar localmente el teaching_context_id seleccionado para la sesión y
+  enviarlo solamente en SessionStarted.
+- Obtener las actividades mediante la consulta contextual antes de crear
+  ActivityStarted o ActivityEdited.
 - No suponer que el orden de llegada reemplaza occurred_at y sequence_number.
 - Enviar siempre HTTPS en producción.
 
@@ -414,7 +449,8 @@ cabeceras Content-Type y Authorization.
 Antes de registrar eventos, el cliente necesita disponer de:
 
 - JWT vigente del usuario autenticado.
-- activity_definition_id válidos del catálogo de actividades.
+- teaching_context_id seleccionado entre los contextos del docente.
+- activity_definition_id disponible para el periodo y grupo del contexto.
 - URL base del Activity Tracking Service para el ambiente actual.
 - Un device_id estable generado o recuperado localmente.
 
@@ -430,9 +466,11 @@ Teacher consulta únicamente sus sesiones; admin puede consultar todas.
 
     GET /activity-sessions
 
-Filtros opcionales: state, started_from, started_to, limit y offset. state
-acepta Started, Paused, Completed o Cancelled. Las fechas usan RFC 3339. limit
-acepta 1 a 100 y vale 20 por defecto; offset inicia en 0.
+Filtros opcionales: state, academic_period_id, course_id, group_id,
+teaching_context_id, started_from, started_to, limit y offset. Los filtros se
+combinan con semántica AND. state acepta Started, Paused, Completed o Cancelled.
+Las fechas usan RFC 3339. limit acepta 1 a 100 y vale 20 por defecto; offset
+inicia en 0.
 
     GET /activity-sessions/active
 
@@ -441,7 +479,8 @@ Devuelve la sesión activa del docente autenticado o null.
     GET /activity-sessions/{session_id}
 
 Devuelve detalle, segmentos e historial. Un docente no puede consultar sesiones
-de otro docente.
+de otro docente. El detalle incluye teaching_context_id y los objetos period,
+course y group asociados.
 
 
 12. CATÁLOGO DE ACTIVIDADES
@@ -451,12 +490,35 @@ Teacher y admin pueden consultar. El docente recibe únicamente definiciones
 activas, aunque envíe active=false.
 
     GET /activity-definitions?active=true&search=PLANNING&limit=20&offset=0
+    GET /activity-definitions?teaching_context_id=<UUID>&category_id=<UUID>&search=&limit=20&offset=0
     GET /activity-definitions/{id}
+
+La app móvil debe usar la consulta con teaching_context_id para seleccionar una
+actividad. Esta consulta verifica que el contexto pertenezca al docente, devuelve
+solamente actividades disponibles y activas para el periodo/grupo, permite
+filtrar por category_id y search, e incluye model y category en cada resultado.
+La respuesta contiene items, limit y offset.
+
+Sin teaching_context_id se conserva el listado administrativo general y no debe
+usarse como fuente de selección contextual en la app docente. El filtro por
+teaching_context_id ya está implementado; utilizar el listado general podría
+seleccionar una actividad que el backend rechace porque nunca estuvo disponible
+para el periodo y grupo de la sesión.
+
+Para sesiones retrospectivas se aplica el mismo catálogo contextual. Durante la
+sincronización, el backend acepta que el contexto o la disponibilidad estén
+actualmente inactivos, pero exige que existan y que la actividad haya sido
+asignada históricamente al periodo y grupo correspondientes.
 
 Solo admin puede administrar:
 
     POST /activity-definitions
-    { "code": "COURSE_PLANNING", "name": "Planeación", "description": null }
+    {
+      "code": "COURSE_PLANNING",
+      "name": "Planeación",
+      "description": null,
+      "category_id": "UUID"
+    }
 
     PUT /activity-definitions/{id}
     { "code": "COURSE_PLANNING", "name": "Planeación", "description": null }
@@ -469,6 +531,67 @@ Solo admin puede administrar:
 code acepta letras mayúsculas, números, guion y guion bajo, tiene máximo 100
 caracteres y debe ser único. name es obligatorio y tiene máximo 255 caracteres.
 DELETE devuelve 409 si existen segmentos asociados.
+
+
+12.1 CONTEXTO ACADÉMICO DEL DOCENTE
+===================================
+
+    GET /users/me/teaching-contexts
+
+Requiere permiso teacher. Solo devuelve contextos seleccionables actualmente:
+contexto, periodo, curso y grupo activos, con periodo vigente según la fecha del
+servidor. La respuesta tiene esta forma:
+
+    {
+      "contexts": [
+        {
+          "id": "UUID",
+          "period": {
+            "id": "UUID",
+            "code": "2026A",
+            "label": "Primer periodo 2026",
+            "start_date": "2026-01-01",
+            "end_date": "2026-06-30"
+          },
+          "course": {
+            "id": "UUID",
+            "code": "PROG_I",
+            "name": "Programación I"
+          },
+          "group": {
+            "id": "UUID",
+            "code": "A",
+            "name": "Grupo A"
+          }
+        }
+      ]
+    }
+
+Flujo esperado en el móvil:
+
+1. Consultar los contextos del docente.
+2. Seleccionar periodo/curso/grupo mediante el contexto retornado.
+3. Consultar actividades con ese teaching_context_id.
+4. Guardar el contexto con la sesión local.
+5. Enviar el contexto dentro de SessionStarted.
+
+
+12.2 JERARQUÍA PEDAGÓGICA
+=========================
+
+El catálogo implementa la jerarquía:
+
+    modelo pedagógico -> categoría -> actividad
+
+Rutas de consulta disponibles para teacher y admin:
+
+    GET /pedagogical-models?active=true&limit=20&offset=0
+    GET /activity-categories?model_id=<UUID>&active=true&limit=20&offset=0
+
+GET /activity-categories requiere model_id. Para el flujo principal de selección
+de actividad, la consulta contextual ya devuelve model y category dentro de cada
+item. Estas rutas pueden utilizarse si la interfaz necesita construir filtros o
+vistas jerárquicas antes de mostrar las actividades.
 
 
 13. ONBOARDING DEL DOCENTE
@@ -494,9 +617,16 @@ Crear como docente:
 
     POST /activity-suggestions
     {
+      "teaching_context_id": "UUID",
+      "category_id": "UUID",
       "proposed_name": "Nueva actividad",
       "proposed_description": "Descripción opcional"
     }
+
+teaching_context_id y category_id son obligatorios. El contexto debe pertenecer
+al docente y estar actualmente seleccionable al crear la sugerencia. La
+categoría debe pertenecer a un modelo activo. La sugerencia queda asociada al
+modelo y categoría seleccionados.
 
 Consultar:
 
@@ -550,6 +680,7 @@ Resumen de sesión:
 
     {
       "id": "UUID",
+      "teaching_context_id": "UUID",
       "state": "Completed",
       "capture_mode": "LIVE",
       "started_at": "2026-08-12T14:00:00Z",
@@ -558,10 +689,10 @@ Resumen de sesión:
       "segment_count": 2
     }
 
-El detalle agrega teacher_id, version, created_at, updated_at, segments y
-events. Cada segmento contiene id, activity_definition_id, activity_name,
-started_at, ended_at y notes. Cada evento contiene id, device_id,
-sequence_number, event_type, occurred_at y payload.
+El detalle agrega teacher_id, teaching_context_id, period, course, group,
+version, created_at, updated_at, segments y events. Cada segmento contiene id,
+activity_definition_id, activity_name, started_at, ended_at y notes. Cada evento
+contiene id, device_id, sequence_number, event_type, occurred_at y payload.
 
 Definición de actividad:
 
@@ -590,6 +721,9 @@ Sugerencia:
     {
       "id": "UUID",
       "teacher_id": "UUID",
+      "teaching_context_id": "UUID",
+      "category": { "id": "UUID", "code": "DESIGN", "name": "Diseño" },
+      "model": { "id": "UUID", "code": "ADDIE", "name": "ADDIE" },
       "proposed_name": "Nueva actividad",
       "proposed_description": null,
       "status": "Pending",
@@ -602,7 +736,9 @@ Sugerencia:
     }
 
 Los endpoints de listado devuelven arreglos JSON directos. No existe un objeto
-envolvente con total o next_page; el cliente controla limit y offset.
+envolvente con total o next_page; el cliente controla limit y offset. La
+consulta contextual de actividades es la excepción: responde con items, limit
+y offset.
 
 
 16. LIMITACIONES DEL CONTRATO ACTUAL
@@ -612,7 +748,5 @@ envolvente con total o next_page; el cliente controla limit y offset.
 - No hay versionado de la API en la ruta.
 - GET /health no verifica PostgreSQL.
 - El servicio valida JWT, pero no realiza login ni emite tokens.
-Update:
-- Ya emite tokens refresh en localhost:8080/auth/api/refresh . Necesita se envie el token_refresh en el body
-- El login ahora entrega access_token, refresh_token, token_type, expires_in
-- Es necesario guardar el refresh token y el access token cada vez que se use el endpoint refresh porque cambian dado que no se realizo persistencia en bd en el backend de authservice
+- GET /reports/effort todavía no está disponible; pertenece al Sprint 7
+  planificado y no debe integrarse aún en la app móvil.

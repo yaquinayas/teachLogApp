@@ -4,6 +4,14 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ActivitySuggestionRequestDto(
+    val teaching_context_id: String,
+    val category_id: String,
+    val proposed_name: String,
+    val proposed_description: String?,
+)
+
+@Serializable
+data class ActivitySuggestionUpdateRequestDto(
     val proposed_name: String,
     val proposed_description: String?,
 )
@@ -12,6 +20,9 @@ data class ActivitySuggestionRequestDto(
 data class ActivitySuggestionDto(
     val id: String,
     val teacher_id: String,
+    val teaching_context_id: String,
+    val category: ActivityTaxonomyDto,
+    val model: ActivityTaxonomyDto,
     val proposed_name: String,
     val proposed_description: String?,
     val status: String,

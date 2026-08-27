@@ -27,6 +27,7 @@ fun resolveLocalDateTime(
 
 data class RetrospectiveDraft(
     val id: UUID,
+    val teachingContextId: UUID,
     val zoneId: String,
     val startedAt: Instant,
     val endedAt: Instant,

@@ -132,6 +132,7 @@ class EventSyncRepositoryImplTest {
         val repository = ActivitySessionRepositoryImpl(database)
         val first = repository.startLiveSession(
             TEACHER_ID,
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Planeación"),
             Instant.parse("2026-08-17T13:00:00Z"),
         )
@@ -142,6 +143,7 @@ class EventSyncRepositoryImplTest {
         )
         val second = repository.startLiveSession(
             TEACHER_ID,
+            java.util.UUID.fromString("11111111-1111-4111-8111-111111111111"),
             ActivityReference(UUID.randomUUID(), "Evaluación"),
             Instant.parse("2026-08-17T15:00:00Z"),
         )
@@ -189,6 +191,7 @@ class EventSyncRepositoryImplTest {
     private suspend fun createTwoPendingEvents() {
         ActivitySessionRepositoryImpl(database).startLiveSession(
             teacherId = TEACHER_ID,
+            teachingContextId = UUID.fromString("11111111-1111-4111-8111-111111111111"),
             activity = ActivityReference(UUID.randomUUID(), "Planeación"),
             startedAt = Instant.parse("2026-08-17T13:00:00Z"),
         )

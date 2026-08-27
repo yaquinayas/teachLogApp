@@ -42,6 +42,7 @@ class RetrospectiveDraftRepositoryImpl(
                 RetrospectiveDraftEntity(
                     id = draft.id.toString(),
                     teacherId = teacherId,
+                    teachingContextId = draft.teachingContextId.toString(),
                     zoneId = draft.zoneId,
                     startedAtEpochMillis = draft.startedAt.toEpochMilli(),
                     endedAtEpochMillis = draft.endedAt.toEpochMilli(),
@@ -114,7 +115,12 @@ class RetrospectiveDraftRepositoryImpl(
         }
 
         val events = buildList {
-            add(draft.startedAt to ActivityEvent.SessionStarted(CaptureMode.RETROSPECTIVE))
+            add(
+                draft.startedAt to ActivityEvent.SessionStarted(
+                    CaptureMode.RETROSPECTIVE,
+                    teachingContextId = draft.teachingContextId,
+                )
+            )
             draft.periods.sortedBy { it.startedAt }.forEach { period ->
                 add(
                     period.startedAt to ActivityEvent.ActivityStarted(
@@ -136,6 +142,7 @@ class RetrospectiveDraftRepositoryImpl(
                 startedAtEpochMillis = draft.startedAt.toEpochMilli(),
                 endedAtEpochMillis = draft.endedAt.toEpochMilli(),
                 version = null,
+                teachingContextId = draft.teachingContextId.toString(),
             )
         )
         database.sessionDao().deleteSegments(draft.id.toString())
@@ -229,6 +236,7 @@ class RetrospectiveDraftRepositoryImpl(
 
     private fun RetrospectiveDraftWithPeriods.toDomain() = RetrospectiveDraft(
         id = UUID.fromString(draft.id),
+        teachingContextId = UUID.fromString(draft.teachingContextId),
         zoneId = draft.zoneId,
         startedAt = Instant.ofEpochMilli(draft.startedAtEpochMillis),
         endedAt = Instant.ofEpochMilli(draft.endedAtEpochMillis),

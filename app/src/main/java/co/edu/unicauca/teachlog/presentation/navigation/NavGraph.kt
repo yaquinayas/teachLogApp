@@ -43,6 +43,7 @@ import co.edu.unicauca.teachlog.presentation.history.HistoryViewModel
 import co.edu.unicauca.teachlog.presentation.profile.ProfileViewModel
 import co.edu.unicauca.teachlog.presentation.suggestion.SuggestionViewModel
 import co.edu.unicauca.teachlog.data.repository.ActivitySuggestionRepositoryImpl
+import co.edu.unicauca.teachlog.data.repository.TeachingContextRepositoryImpl
 
 
 @Composable
@@ -164,6 +165,10 @@ fun AppNavGraph(viewModel: LoginViewModel){
                         database = database,
                         activitySessionsApi = ServiceFactory.provideActivitySessionsApi(),
                     ),
+                    teachingContextRepository = TeachingContextRepositoryImpl(
+                        database = database,
+                        api = ServiceFactory.provideTeachingContextsApi(),
+                    ),
                     observeEventSyncStates = database.pendingEventDao()::observeSyncStates,
                     teacherIdProvider = {
                         tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
@@ -178,6 +183,10 @@ fun AppNavGraph(viewModel: LoginViewModel){
                         activitySessionsApi = ServiceFactory.provideActivitySessionsApi(),
                     ),
                     activityRepository = activityRepository,
+                    teachingContextRepository = TeachingContextRepositoryImpl(
+                        database = database,
+                        api = ServiceFactory.provideTeachingContextsApi(),
+                    ),
                     eventSyncScheduler = WorkManagerEventSyncScheduler(context),
                     teacherIdProvider = {
                         tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
@@ -215,9 +224,17 @@ fun AppNavGraph(viewModel: LoginViewModel){
             }
             val suggestionViewModel = remember {
                 SuggestionViewModel(
-                    ActivitySuggestionRepositoryImpl(
+                    repository = ActivitySuggestionRepositoryImpl(
                         ServiceFactory.provideActivitySuggestionsApi()
-                    )
+                    ),
+                    teachingContextRepository = TeachingContextRepositoryImpl(
+                        database = database,
+                        api = ServiceFactory.provideTeachingContextsApi(),
+                    ),
+                    activityRepository = activityRepository,
+                    teacherIdProvider = {
+                        tokenStore.getTokenOnce()?.let(JwtClaimsReader()::subject)
+                    },
                 )
             }
             MainScreen(

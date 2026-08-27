@@ -11,31 +11,49 @@ interface ActivityDefinitionDao {
     suspend fun upsertAll(definitions: List<ActivityDefinitionEntity>)
 
     @Query(
-        "SELECT * FROM activity_definitions WHERE teacherId = :teacherId AND id IN (:ids)"
+        "SELECT * FROM activity_definitions WHERE teacherId = :teacherId " +
+            "AND teachingContextId = :teachingContextId AND id IN (:ids)"
     )
-    suspend fun getByIds(teacherId: String, ids: List<String>): List<ActivityDefinitionEntity>
+    suspend fun getByIds(
+        teacherId: String,
+        teachingContextId: String,
+        ids: List<String>,
+    ): List<ActivityDefinitionEntity>
 
     @Query(
         "SELECT * FROM activity_definitions WHERE teacherId = :teacherId " +
+            "AND teachingContextId = :teachingContextId " +
             "AND isActive = 1 AND (:search = '' OR code LIKE '%' || :search || '%' " +
             "OR name LIKE '%' || :search || '%') ORDER BY name LIMIT :limit OFFSET :offset"
     )
     suspend fun getActivePage(
         teacherId: String,
+        teachingContextId: String,
         search: String,
         limit: Int,
         offset: Int,
     ): List<ActivityDefinitionEntity>
 
     @Query(
-        "SELECT * FROM activity_definitions WHERE teacherId = :teacherId AND isActive = 1 " +
+        "SELECT * FROM activity_definitions WHERE teacherId = :teacherId " +
+            "AND teachingContextId = :teachingContextId AND isActive = 1 " +
             "AND lastUsedAtEpochMillis IS NOT NULL ORDER BY lastUsedAtEpochMillis DESC LIMIT :limit"
     )
-    suspend fun getRecent(teacherId: String, limit: Int): List<ActivityDefinitionEntity>
+    suspend fun getRecent(
+        teacherId: String,
+        teachingContextId: String,
+        limit: Int,
+    ): List<ActivityDefinitionEntity>
 
     @Query(
         "UPDATE activity_definitions SET lastUsedAtEpochMillis = :usedAtEpochMillis " +
-            "WHERE teacherId = :teacherId AND id = :definitionId AND isActive = 1"
+            "WHERE teacherId = :teacherId AND teachingContextId = :teachingContextId " +
+            "AND id = :definitionId AND isActive = 1"
     )
-    suspend fun markUsed(teacherId: String, definitionId: String, usedAtEpochMillis: Long): Int
+    suspend fun markUsed(
+        teacherId: String,
+        teachingContextId: String,
+        definitionId: String,
+        usedAtEpochMillis: Long,
+    ): Int
 }

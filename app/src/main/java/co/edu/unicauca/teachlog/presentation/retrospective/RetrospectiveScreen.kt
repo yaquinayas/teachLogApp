@@ -82,6 +82,20 @@ private fun RetrospectiveForm(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Registrar actividad pasada", style = MaterialTheme.typography.headlineSmall)
+        Text("Contexto académico", style = MaterialTheme.typography.titleMedium)
+        if (state.isLoadingContexts) {
+            Text("Cargando contextos…")
+        } else {
+            state.teachingContexts.forEach { context ->
+                OutlinedButton(
+                    onClick = { viewModel.selectTeachingContext(context) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    val prefix = if (state.selectedTeachingContext?.id == context.id) "Seleccionado: " else ""
+                    Text("$prefix${context.course.name} · ${context.group.name} · ${context.period.label}")
+                }
+            }
+        }
         OutlinedTextField(
             value = dateText,
             onValueChange = { value ->
@@ -118,10 +132,14 @@ private fun RetrospectiveForm(
         }
         Button(
             onClick = { viewModel.saveDirect(onClose) },
-            enabled = !state.isSaving,
+            enabled = !state.isSaving && state.selectedTeachingContext != null,
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Guardar") }
-        OutlinedButton(onClick = viewModel::distribute, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = viewModel::distribute,
+            enabled = state.selectedTeachingContext != null,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text("Distribuir el tiempo")
         }
         TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }

@@ -35,6 +35,7 @@ class PendingEventPersistenceTest {
         val firstDatabase = openDatabase()
         ActivitySessionRepositoryImpl(firstDatabase).startLiveSession(
             teacherId = "teacher-1",
+            teachingContextId = UUID.fromString("11111111-1111-4111-8111-111111111111"),
             activity = ActivityReference(UUID.randomUUID(), "Planeación"),
             startedAt = Instant.parse("2026-08-17T13:00:00Z"),
         )
