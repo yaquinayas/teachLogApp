@@ -54,17 +54,22 @@ class HealthSyncWorker(
                 healthData.enqueueInitialRead(teacherId)
             }
             debug("Carga inicial: heartRate=${enqueued.heartRateRecords}, steps=${enqueued.stepsRecords}")
-            var confirmed = 0
-            while (true) {
-                val batch = batchSync.syncNextBatch(teacherId)
-                confirmed += batch.confirmed
-                debug(
-                    "Lote: attempted=${batch.attempted}, confirmed=${batch.confirmed}, " +
-                        "blocked=${batch.blocked}, denied=${batch.authorizationDenied}"
-                )
-                if (batch.authorizationDenied || batch.attempted == 0 || batch.confirmed == 0) break
+            var confirmed = drainOutbox(teacherId, batchSync)
+            var tokens = healthData.confirmPendingTokens(teacherId)
+
+            for (dataType in DATA_TYPES) {
+                while (true) {
+                    val changes = withTimeout(HEALTH_READ_TIMEOUT_MILLIS) {
+                        healthData.enqueueNextChanges(teacherId, dataType)
+                    } ?: break
+                    if (changes.tokenExpired) break
+                    val pageConfirmed = drainOutbox(teacherId, batchSync)
+                    confirmed += pageConfirmed
+                    val pageTokens = healthData.confirmPendingTokens(teacherId)
+                    tokens += pageTokens
+                    if (pageTokens == 0 || !changes.hasMore) break
+                }
             }
-            val tokens = healthData.confirmCompletedInitialReads(teacherId)
             debug("Fin: confirmed=$confirmed, tokens=$tokens")
             Result.success()
         } catch (_: SecurityException) {
@@ -81,6 +86,24 @@ class HealthSyncWorker(
         }
     }
 
+    private suspend fun drainOutbox(
+        teacherId: String,
+        batchSync: HealthBatchSyncRepositoryImpl,
+    ): Int {
+        var confirmed = 0
+        while (true) {
+            val batch = batchSync.syncNextBatch(teacherId)
+            confirmed += batch.confirmed
+            debug(
+                "Lote: attempted=${batch.attempted}, confirmed=${batch.confirmed}, " +
+                    "blocked=${batch.blocked}, denied=${batch.authorizationDenied}"
+            )
+            if (batch.authorizationDenied || batch.attempted == 0 || batch.confirmed == 0) {
+                return confirmed
+            }
+        }
+    }
+
     private fun debug(message: String) {
         if (BuildConfig.DEBUG) Log.d(TAG, message)
     }
@@ -89,6 +112,7 @@ class HealthSyncWorker(
         const val KEY_TEACHER_ID = "teacher_id"
         private const val TAG = "TeachLogHealthSync"
         private const val HEALTH_READ_TIMEOUT_MILLIS = 120_000L
+        private val DATA_TYPES = listOf("HEART_RATE", "STEPS")
         private val executionMutex = Mutex()
     }
 }

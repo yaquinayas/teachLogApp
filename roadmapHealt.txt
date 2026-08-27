@@ -212,7 +212,7 @@ Dependencias: HC-1.
 
 
 SPRINT HC-3 — PERSISTENCIA LOCAL DE SALUD
-Estado: EN PROGRESO
+Estado: TERMINADO
 
 Implementado 2026-08-27:
 - Room versión 10 con tablas `health_outbox` y `health_sync_states`.
@@ -220,10 +220,9 @@ Implementado 2026-08-27:
 - Tokens confirmados y pendientes independientes para HEART_RATE y STEPS.
 - Payload completo y estado de error persistentes.
 - Inserción transaccional de operaciones asociadas a un token pendiente.
-
-Pendiente para cierre:
 - Confirmación transaccional del token después de aceptar toda su outbox.
-- Pruebas instrumentadas de persistencia y aislamiento entre docentes.
+- Pruebas Room instrumentadas para operaciones pendientes, confirmación e
+  aislamiento entre docentes.
 
 Alcance:
 - Definir entidades Room para configuración, estado por tipo, ChangesToken
@@ -254,9 +253,10 @@ Implementado 2026-08-27:
 - Mapping de campos comunes, muestras cardíacas, pasos y DELETE.
 - Persistencia de UPSERT antes de cualquier envío HTTP.
 - Pruebas unitarias para muestras, conteo de pasos y DELETE.
+- Procesamiento de UpsertionChange y DeletionChange desde Changes API, asociado
+  al tipo del token independiente.
 
 Pendiente para cierre:
-- Procesamiento de UpsertionChange y DeletionChange desde Changes API.
 - Cobertura de todos los recording_method y representación nominal de device.
 
 Alcance:
@@ -370,7 +370,7 @@ Implementado 2026-08-27:
   `pageToken` vacío en lugar de nulo.
 
 Pendiente para cierre:
-- Procesar los cambios posteriores al token reservado.
+- Mostrar progreso y pendientes reales en la UI.
 
 Alcance:
 - Reservar y persistir un ChangesToken por tipo antes de leer historia.
@@ -405,9 +405,12 @@ Implementado 2026-08-27:
   forma indefinida.
 - Ejecución inicial física completada con envío autenticado de 864 operaciones y
   confirmación coherente de toda la respuesta.
+- `getChanges` implementado por tipo hasta `hasMore=false`, con confirmación de
+  cada token únicamente después de vaciar su outbox.
+- Validación incremental física sin cambios: HEART_RATE y STEPS devolvieron cero
+  operaciones y avanzaron sus dos tokens sin repetir la carga histórica.
 
 Pendiente para cierre:
-- Implementar y validar `getChanges` hasta `hasMore=false` por tipo.
 - Validar una ejecución física incremental con UPSERT y DELETE.
 
 Alcance:

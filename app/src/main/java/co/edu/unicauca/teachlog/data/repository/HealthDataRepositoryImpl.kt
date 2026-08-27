@@ -1,6 +1,9 @@
 package co.edu.unicauca.teachlog.data.repository
 
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.changes.DeletionChange
+import androidx.health.connect.client.changes.UpsertionChange
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
@@ -14,6 +17,7 @@ import co.edu.unicauca.teachlog.data.local.entity.HealthSyncStateEntity
 import co.edu.unicauca.teachlog.data.mapper.HealthConnectRecordMapper
 import co.edu.unicauca.teachlog.data.remote.dto.HealthOperationDto
 import co.edu.unicauca.teachlog.domain.repository.HealthDataRepository
+import co.edu.unicauca.teachlog.domain.repository.HealthChangesReadResult
 import co.edu.unicauca.teachlog.domain.repository.HealthInitialReadResult
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -46,10 +50,61 @@ class HealthDataRepositoryImpl(
         return HealthInitialReadResult(heartRate, steps)
     }
 
-    override suspend fun confirmCompletedInitialReads(teacherId: String): Int =
+    override suspend fun enqueueNextChanges(
+        teacherId: String,
+        dataType: String,
+    ): HealthChangesReadResult? {
+        val state = dao.getState(teacherId, dataType)
+            ?.takeIf { it.initialSyncComplete && it.pendingChangesToken == null }
+            ?: return null
+        val confirmedToken = state.confirmedChangesToken ?: return null
+        val granted = client.permissionController.getGrantedPermissions()
+        if (requiredPermission(dataType) !in granted) return null
+
+        debugLog("$dataType: consultando cambios")
+        val response = client.getChanges(confirmedToken)
+        if (response.changesTokenExpired) {
+            debugLog("$dataType: token expirado")
+            return HealthChangesReadResult(0, false, true)
+        }
+        val nextToken = response.nextChangesToken
+        val operations = response.changes.mapNotNull { change ->
+            val operation = when (change) {
+                is UpsertionChange -> mapUpsertion(dataType, change)
+                is DeletionChange -> HealthConnectRecordMapper.deletion(dataType, change.recordId)
+                else -> null
+            }
+            operation?.let { outbox(teacherId, dataType, nextToken, it) }
+        }
+        dao.enqueueWithPendingToken(
+            state.copy(pendingChangesToken = nextToken, lastError = null),
+            operations,
+        )
+        debugLog("$dataType: cambios encolados=${operations.size}, hasMore=${response.hasMore}")
+        return HealthChangesReadResult(operations.size, response.hasMore, false)
+    }
+
+    override suspend fun confirmPendingTokens(teacherId: String): Int =
         listOf(HEART_RATE, STEPS).count { dataType ->
             dao.confirmPendingTokenIfComplete(teacherId, dataType, now().toEpochMilli())
         }
+
+    private fun requiredPermission(dataType: String): String = when (dataType) {
+        HEART_RATE -> HEART_RATE_PERMISSION
+        STEPS -> STEPS_PERMISSION
+        else -> error("Unsupported health data type")
+    }
+
+    private fun mapUpsertion(dataType: String, change: UpsertionChange): HealthOperationDto? {
+        if (change.record.metadata.dataOrigin.packageName !in ALLOWED_ORIGINS) return null
+        return when {
+            dataType == HEART_RATE && change.record is HeartRateRecord ->
+                HealthConnectRecordMapper.heartRate(change.record as HeartRateRecord)
+            dataType == STEPS && change.record is StepsRecord ->
+                HealthConnectRecordMapper.steps(change.record as StepsRecord)
+            else -> null
+        }
+    }
 
     private suspend fun <T : Record> enqueueTypeIfNeeded(
         teacherId: String,
@@ -61,7 +116,9 @@ class HealthDataRepositoryImpl(
         if (currentState?.initialSyncComplete == true) return 0
         if (currentState != null) dao.discardIncompleteInitialRead(teacherId, dataType)
         debugLog("$dataType: reservando token")
-        val token = client.getChangesToken(ChangesTokenRequest(setOf(recordClass)))
+        val token = client.getChangesToken(
+            ChangesTokenRequest(setOf(recordClass), ALLOWED_DATA_ORIGINS)
+        )
         debugLog("$dataType: token reservado")
         dao.upsertState(newState(teacherId, dataType, token))
 
@@ -141,5 +198,6 @@ class HealthDataRepositoryImpl(
             "com.huami.watch.hmwatchmanager",
             "com.xiaomi.wearable",
         )
+        val ALLOWED_DATA_ORIGINS = ALLOWED_ORIGINS.mapTo(mutableSetOf(), ::DataOrigin)
     }
 }

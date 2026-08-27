@@ -47,6 +47,21 @@ class HealthSyncDaoTest {
         assertEquals(200L, confirmed?.lastSuccessfulSyncEpochMillis)
     }
 
+    @Test
+    fun confirmingOneTeacherDoesNotAdvanceAnotherTeachersToken() = runBlocking {
+        val dao = database.healthSyncDao()
+        dao.enqueueWithPendingToken(state(), emptyList())
+        dao.enqueueWithPendingToken(
+            state().copy(teacherId = OTHER_TEACHER_ID),
+            listOf(operation().copy(id = "operation-2", teacherId = OTHER_TEACHER_ID)),
+        )
+
+        assertTrue(dao.confirmPendingTokenIfComplete(TEACHER_ID, DATA_TYPE, 300L))
+        assertFalse(dao.confirmPendingTokenIfComplete(OTHER_TEACHER_ID, DATA_TYPE, 300L))
+        assertEquals(TOKEN, dao.getState(TEACHER_ID, DATA_TYPE)?.confirmedChangesToken)
+        assertEquals(TOKEN, dao.getState(OTHER_TEACHER_ID, DATA_TYPE)?.pendingChangesToken)
+    }
+
     private fun state() = HealthSyncStateEntity(
         teacherId = TEACHER_ID,
         dataType = DATA_TYPE,
@@ -74,6 +89,7 @@ class HealthSyncDaoTest {
 
     private companion object {
         const val TEACHER_ID = "teacher-1"
+        const val OTHER_TEACHER_ID = "teacher-2"
         const val DATA_TYPE = "STEPS"
         const val TOKEN = "changes-token"
         const val OPERATION_ID = "operation-1"

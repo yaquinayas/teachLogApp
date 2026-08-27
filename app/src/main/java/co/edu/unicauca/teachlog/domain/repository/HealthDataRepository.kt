@@ -5,7 +5,14 @@ data class HealthInitialReadResult(
     val stepsRecords: Int,
 )
 
+data class HealthChangesReadResult(
+    val enqueued: Int,
+    val hasMore: Boolean,
+    val tokenExpired: Boolean,
+)
+
 interface HealthDataRepository {
     suspend fun enqueueInitialRead(teacherId: String): HealthInitialReadResult
-    suspend fun confirmCompletedInitialReads(teacherId: String): Int
+    suspend fun enqueueNextChanges(teacherId: String, dataType: String): HealthChangesReadResult?
+    suspend fun confirmPendingTokens(teacherId: String): Int
 }
