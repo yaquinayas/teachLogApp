@@ -19,7 +19,18 @@ data class AuthCredentials(
     val expiresIn: Long,
 )
 
-class TokenDataStore (private val context: Context){
+interface AuthTokenStore {
+    suspend fun saveTokens(
+        accessToken: String,
+        refreshToken: String,
+        tokenType: String,
+        expiresIn: Long,
+    )
+    suspend fun getCredentialsOnce(): AuthCredentials?
+    suspend fun clearToken()
+}
+
+class TokenDataStore(private val context: Context) : AuthTokenStore {
 
     val tokenFlow = context.dataStore.data.map { prefs ->
         prefs[ACCESS_TOKEN_KEY]
@@ -31,7 +42,7 @@ class TokenDataStore (private val context: Context){
         private val EXPIRES_IN_KEY = longPreferencesKey("expires_in")
     }
 
-    suspend fun saveTokens(
+    override suspend fun saveTokens(
         accessToken: String,
         refreshToken: String,
         tokenType: String,
@@ -62,7 +73,7 @@ class TokenDataStore (private val context: Context){
         }.first()
     }
 
-    suspend fun getCredentialsOnce(): AuthCredentials? {
+    override suspend fun getCredentialsOnce(): AuthCredentials? {
         val preferences = context.dataStore.data.first()
         val accessToken = preferences[ACCESS_TOKEN_KEY] ?: return null
         val refreshToken = preferences[REFRESH_TOKEN_KEY] ?: return null
@@ -75,7 +86,7 @@ class TokenDataStore (private val context: Context){
         )
     }
 
-    suspend fun clearToken(){
+    override suspend fun clearToken(){
         context.dataStore.edit { prefs ->
             prefs.remove(ACCESS_TOKEN_KEY)
             prefs.remove(REFRESH_TOKEN_KEY)

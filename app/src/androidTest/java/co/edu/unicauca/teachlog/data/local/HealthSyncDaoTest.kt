@@ -62,6 +62,28 @@ class HealthSyncDaoTest {
         assertEquals(TOKEN, dao.getState(OTHER_TEACHER_ID, DATA_TYPE)?.pendingChangesToken)
     }
 
+    @Test
+    fun expiringConfirmedTokenPreservesExistingOutbox() = runBlocking {
+        val dao = database.healthSyncDao()
+        dao.upsertState(
+            state().copy(
+                confirmedChangesToken = TOKEN,
+                pendingChangesToken = null,
+                initialSyncComplete = true,
+            )
+        )
+        dao.upsertOperations(listOf(operation().copy(pendingChangesToken = "older-token")))
+
+        dao.markChangesTokenExpired(TEACHER_ID, DATA_TYPE)
+
+        val expired = dao.getState(TEACHER_ID, DATA_TYPE)
+        assertEquals(null, expired?.confirmedChangesToken)
+        assertEquals(null, expired?.pendingChangesToken)
+        assertFalse(requireNotNull(expired).initialSyncComplete)
+        assertEquals("CHANGES_TOKEN_EXPIRED", expired.lastError)
+        assertEquals(listOf(OPERATION_ID), dao.getPending(TEACHER_ID, 10).map { it.id })
+    }
+
     private fun state() = HealthSyncStateEntity(
         teacherId = TEACHER_ID,
         dataType = DATA_TYPE,

@@ -5,6 +5,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import co.edu.unicauca.teachlog.data.local.entity.HealthOutboxEntity
+import co.edu.unicauca.teachlog.data.local.entity.HealthOutboxCandidate
 import co.edu.unicauca.teachlog.data.local.entity.HealthSyncStateEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -27,6 +28,20 @@ interface HealthSyncDao {
             "ORDER BY createdAtEpochMillis LIMIT :limit"
     )
     suspend fun getPending(teacherId: String, limit: Int): List<HealthOutboxEntity>
+
+    @Query(
+        "SELECT id, teacherId, dataType, operation, healthConnectRecordId, " +
+            "pendingChangesToken, syncState, attemptCount, createdAtEpochMillis, " +
+            "lastAttemptAtEpochMillis, lastError, " +
+            "COALESCE(LENGTH(CAST(payloadJson AS BLOB)), -1) AS payloadByteSize, " +
+            "COALESCE(LENGTH(payloadJson), -1) AS payloadCharLength " +
+            "FROM health_outbox WHERE teacherId = :teacherId AND syncState = 'PENDING' " +
+            "ORDER BY createdAtEpochMillis LIMIT :limit"
+    )
+    suspend fun getPendingCandidates(teacherId: String, limit: Int): List<HealthOutboxCandidate>
+
+    @Query("SELECT SUBSTR(payloadJson, :start, :length) FROM health_outbox WHERE id = :id")
+    suspend fun getPayloadChunk(id: String, start: Int, length: Int): String?
 
     @Query("SELECT COUNT(*) FROM health_outbox WHERE teacherId = :teacherId AND syncState = 'PENDING'")
     fun observePendingCount(teacherId: String): Flow<Int>
@@ -68,6 +83,15 @@ interface HealthSyncDao {
         token: String,
         confirmedAt: Long,
     )
+
+    @Query(
+        "UPDATE health_sync_states SET confirmedChangesToken = NULL, " +
+            "pendingChangesToken = NULL, initialSyncComplete = 0, " +
+            "lastError = 'CHANGES_TOKEN_EXPIRED' " +
+            "WHERE teacherId = :teacherId AND dataType = :dataType " +
+            "AND pendingChangesToken IS NULL"
+    )
+    suspend fun markChangesTokenExpired(teacherId: String, dataType: String)
 
     @Query(
         "DELETE FROM health_sync_states WHERE teacherId = :teacherId " +

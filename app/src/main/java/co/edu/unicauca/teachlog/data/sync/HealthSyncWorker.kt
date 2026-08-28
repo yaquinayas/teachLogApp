@@ -57,18 +57,38 @@ class HealthSyncWorker(
             var confirmed = drainOutbox(teacherId, batchSync)
             var tokens = healthData.confirmPendingTokens(teacherId)
 
-            for (dataType in DATA_TYPES) {
-                while (true) {
-                    val changes = withTimeout(HEALTH_READ_TIMEOUT_MILLIS) {
-                        healthData.enqueueNextChanges(teacherId, dataType)
-                    } ?: break
-                    if (changes.tokenExpired) break
-                    val pageConfirmed = drainOutbox(teacherId, batchSync)
-                    confirmed += pageConfirmed
-                    val pageTokens = healthData.confirmPendingTokens(teacherId)
-                    tokens += pageTokens
-                    if (pageTokens == 0 || !changes.hasMore) break
+            suspend fun processIncrementalChanges(): Boolean {
+                var tokenExpired = false
+                for (dataType in DATA_TYPES) {
+                    while (true) {
+                        val changes = withTimeout(HEALTH_READ_TIMEOUT_MILLIS) {
+                            healthData.enqueueNextChanges(teacherId, dataType)
+                        } ?: break
+                        if (changes.tokenExpired) {
+                            tokenExpired = true
+                            break
+                        }
+                        val pageConfirmed = drainOutbox(teacherId, batchSync)
+                        confirmed += pageConfirmed
+                        val pageTokens = healthData.confirmPendingTokens(teacherId)
+                        tokens += pageTokens
+                        if (pageTokens == 0 || !changes.hasMore) break
+                    }
                 }
+                return tokenExpired
+            }
+
+            if (processIncrementalChanges()) {
+                val recovered = withTimeout(HEALTH_READ_TIMEOUT_MILLIS) {
+                    healthData.enqueueInitialRead(teacherId)
+                }
+                debug(
+                    "Recuperación: heartRate=${recovered.heartRateRecords}, " +
+                        "steps=${recovered.stepsRecords}"
+                )
+                confirmed += drainOutbox(teacherId, batchSync)
+                tokens += healthData.confirmPendingTokens(teacherId)
+                processIncrementalChanges()
             }
             debug("Fin: confirmed=$confirmed, tokens=$tokens")
             Result.success()

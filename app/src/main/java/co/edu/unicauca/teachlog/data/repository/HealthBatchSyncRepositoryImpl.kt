@@ -23,12 +23,18 @@ class HealthBatchSyncRepositoryImpl(
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = true }
 
     override suspend fun syncNextBatch(teacherId: String): HealthBatchSyncResult {
-        val entities = dao.getPending(teacherId, MAX_OPERATIONS)
-        if (entities.isEmpty()) return HealthBatchSyncResult(0, 0, 0)
+        val candidates = dao.getPendingCandidates(teacherId, MAX_OPERATIONS)
+        if (candidates.isEmpty()) return HealthBatchSyncResult(0, 0, 0)
 
         val decoded = mutableListOf<Pair<HealthOutboxEntity, HealthOperationDto>>()
         var blocked = 0
-        entities.forEach { entity ->
+        candidates.forEach { candidate ->
+            if (candidate.payloadByteSize < 0 || candidate.payloadByteSize > MAX_PAYLOAD_BYTES) {
+                dao.markBlocked(candidate.id, "PAYLOAD_TOO_LARGE", nowMillis())
+                blocked++
+                return@forEach
+            }
+            val entity = candidate.withPayload(readPayload(candidate.id, candidate.payloadCharLength))
             val operation = runCatching {
                 json.decodeFromString<HealthOperationDto>(requireNotNull(entity.payloadJson))
             }.getOrNull()
@@ -39,7 +45,7 @@ class HealthBatchSyncRepositoryImpl(
                 decoded += entity to operation
             }
         }
-        if (decoded.isEmpty()) return HealthBatchSyncResult(entities.size, 0, blocked)
+        if (decoded.isEmpty()) return HealthBatchSyncResult(candidates.size, 0, blocked)
 
         val selected = selectWithinLimit(decoded)
         if (selected.isEmpty()) {
@@ -49,6 +55,19 @@ class HealthBatchSyncRepositoryImpl(
         }
         val result = send(selected)
         return result.copy(blocked = result.blocked + blocked)
+    }
+
+    private suspend fun readPayload(id: String, charLength: Int): String? {
+        if (charLength < 0) return null
+        val payload = StringBuilder(charLength)
+        var start = 1
+        while (payload.length < charLength) {
+            val chunk = dao.getPayloadChunk(id, start, PAYLOAD_CHUNK_CHARS) ?: return null
+            if (chunk.isEmpty()) break
+            payload.append(chunk)
+            start += chunk.length
+        }
+        return payload.toString()
     }
 
     private fun selectWithinLimit(
@@ -99,6 +118,7 @@ class HealthBatchSyncRepositoryImpl(
         if (response.code() == 403) {
             return HealthBatchSyncResult(batch.size, 0, 0, authorizationDenied = true)
         }
+        if (response.code() == 401) throw IOException("AUTHENTICATION_REQUIRED")
         if (response.code() >= 500) throw IOException(error?.code ?: "SERVER_ERROR")
 
         val target = error?.operationIndex?.takeIf { it in batch.indices }
@@ -117,5 +137,6 @@ class HealthBatchSyncRepositoryImpl(
     private companion object {
         const val MAX_OPERATIONS = 1000
         const val MAX_PAYLOAD_BYTES = 10 * 1024 * 1024
+        const val PAYLOAD_CHUNK_CHARS = 256 * 1024
     }
 }

@@ -275,7 +275,7 @@ Dependencias: HC-1, HC-3.
 
 
 SPRINT HC-5 — CLIENTE WEARABLE DATA SERVICE
-Estado: EN PROGRESO
+Estado: TERMINADO
 
 Implementado 2026-08-27:
 - `WEARABLE_BASE_URL` configurable por propiedad Gradle, con valor debug
@@ -289,10 +289,13 @@ Implementado 2026-08-27:
   sobredimensionado.
 - Clasificación de 403, 5xx, errores por operación y respuestas incoherentes.
 - Cliente de salud separado sin logging de JWT, request body ni response body.
-
-Pendiente para cierre:
-- Prueba de integración contra Wearable Data Service local para idempotencia,
-  errores contractuales y refresh 401.
+- Pruebas Room con respuestas controladas: HTTP 403 conserva pendientes, HTTP
+  500 produce error recuperable, respuesta 200 incoherente conserva la outbox y
+  HTTP 413 divide el lote hasta confirmar sublotes válidos.
+- Pérdida de red y 401 posterior al refresh conservan la outbox y producen error
+  recuperable.
+- Autenticador probado con refresh único, persistencia de credenciales renovadas,
+  límite de un reintento y limpieza de sesión ante fallo de renovación.
 
 Validación en dispositivo físico 2026-08-27:
 - Detectado Redmi Note 8 Pro con Android 11 / API 30.
@@ -440,7 +443,28 @@ Dependencias: HC-6.
 
 
 SPRINT HC-8 — RECUPERACIÓN Y CASOS LÍMITE
-Estado: PENDIENTE
+Estado: EN PROGRESO
+
+Implementado 2026-08-27:
+- Detección persistente de `changesTokenExpired` por tipo.
+- Invalidación exclusiva del token expirado sin eliminar la outbox existente.
+- Reserva inmediata de un token nuevo y relectura de la ventana histórica de 30
+  días dentro de la misma ejecución del Worker.
+- Procesamiento posterior de cambios concurrentes desde el token nuevo.
+- Prueba Room instrumentada que verifica conservación de pendientes durante la
+  expiración.
+- Pruebas controladas de 403, 500, respuesta incoherente y división 413.
+- Pruebas controladas de pérdida de red, 401 agotado y flujo de refresh único.
+- Detección previa del tamaño mediante proyección SQLite sin cargar el payload.
+- Lectura fragmentada de payloads válidos para evitar el límite de CursorWindow.
+- Operación individual mayor de 10 MiB conservada en Room y marcada bloqueada
+  sin ejecutar HTTP, validada instrumentalmente.
+
+Pendiente para cierre:
+- Validar físicamente o con cliente Health Connect sustituible la respuesta
+  `changesTokenExpired=true` completa.
+- Probar metadata límite.
+- Validar reanudación real del Worker después de recuperar la conectividad.
 
 Alcance:
 - Detectar ChangesToken inválido o expirado.

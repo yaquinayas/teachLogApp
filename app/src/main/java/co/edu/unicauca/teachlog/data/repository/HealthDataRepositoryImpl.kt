@@ -64,6 +64,7 @@ class HealthDataRepositoryImpl(
         debugLog("$dataType: consultando cambios")
         val response = client.getChanges(confirmedToken)
         if (response.changesTokenExpired) {
+            dao.markChangesTokenExpired(teacherId, dataType)
             debugLog("$dataType: token expirado")
             return HealthChangesReadResult(0, false, true)
         }

@@ -1,6 +1,6 @@
 package co.edu.unicauca.teachlog.core.network
 
-import co.edu.unicauca.teachlog.core.datastore.TokenDataStore
+import co.edu.unicauca.teachlog.core.datastore.AuthTokenStore
 import co.edu.unicauca.teachlog.data.remote.api.AuthApi
 import co.edu.unicauca.teachlog.data.remote.dto.LoginResponseDto
 import co.edu.unicauca.teachlog.data.remote.dto.RefreshTokenRequestDto
@@ -11,7 +11,7 @@ import okhttp3.Response
 import okhttp3.Route
 
 class TokenAuthenticator(
-    private val tokenStore: TokenDataStore,
+    private val tokenStore: AuthTokenStore,
     private val authApiProvider: () -> AuthApi,
 ) : Authenticator {
     private val refreshLock = Any()
