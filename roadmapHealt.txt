@@ -391,7 +391,7 @@ Dependencias: HC-2, HC-4, HC-5.
 
 
 SPRINT HC-7 — SINCRONIZACIÓN INCREMENTAL AUTOMÁTICA
-Estado: EN PROGRESO
+Estado: TERMINADO
 
 Implementado 2026-08-27:
 - Trabajo inmediato único y trabajo periódico cada una hora.
@@ -411,11 +411,27 @@ Implementado 2026-08-27:
   operaciones y avanzaron sus dos tokens sin repetir la carga histórica.
 - Validación incremental física posterior: STEPS produjo 31 UpsertionChange;
   las 31 operaciones fueron confirmadas por backend sin bloqueos.
+- Nueva validación física con Mi Fitness y el wearable disponibles: STEPS
+  produjo 34 UpsertionChange adicionales. Junto con 31 operaciones pendientes,
+  el Worker confirmó 65 operaciones en backend, sin bloqueos ni denegaciones.
+- Estado Room posterior validado: HEART_RATE y STEPS conservan carga inicial
+  completa, token confirmado independiente, ningún token pendiente y outbox
+  vacío después de la aceptación del backend.
+- Persistencia de WorkManager validada después de reinstalar con `install -r`:
+  el trabajo inmediato quedó `SUCCEEDED` y el periódico `ENQUEUED` con intervalo
+  de una hora.
+- Restricción de conectividad validada físicamente: el trabajo inmediato
+  encolado sin Wi-Fi ni datos móviles no inició lecturas. Al recuperar la red,
+  WorkManager ejecutó automáticamente HealthSyncWorker, avanzó los tokens de
+  HEART_RATE y STEPS sin cambios duplicados y terminó `SUCCESS`.
 - Estado local visible en Perfil: en curso, pendiente, sincronizado, bloqueado y
   fecha/hora del último éxito.
 
-Pendiente para cierre:
-- Validar físicamente un DELETE; UPSERT ya fue validado con 31 cambios STEPS.
+Validación futura no bloqueante:
+- Validar físicamente un DELETE cuando el origen permita eliminar un registro.
+  El dispositivo y las aplicaciones disponibles actualmente no ofrecen esa
+  operación. El mapping DELETE, su persistencia y la idempotencia backend ya
+  están cubiertos por pruebas automatizadas y controladas.
 
 Alcance:
 - Crear trabajo periódico único con WorkManager, restricción de red y frecuencia
@@ -459,12 +475,21 @@ Implementado 2026-08-27:
 - Lectura fragmentada de payloads válidos para evitar el límite de CursorWindow.
 - Operación individual mayor de 10 MiB conservada en Room y marcada bloqueada
   sin ejecutar HTTP, validada instrumentalmente.
+- Reanudación real después de recuperar conectividad validada en Redmi: el
+  trabajo permaneció restringido sin red y se ejecutó automáticamente al
+  restaurarla, con resultado `SUCCESS` y tokens independientes confirmados.
+- Límite de `additional_metadata` revisado contra el contrato de 64 KiB. En el
+  MVP el mapper siempre genera `{}` y no incorpora metadata adicional del
+  proveedor, por lo que el tamaño queda limitado por construcción.
 
 Pendiente para cierre:
 - Validar físicamente o con cliente Health Connect sustituible la respuesta
   `changesTokenExpired=true` completa.
-- Probar metadata límite.
-- Validar reanudación real del Worker después de recuperar la conectividad.
+
+Validación futura no bloqueante:
+- Agregar una prueba exacta de 64 KiB si una versión futura comienza a poblar
+  `additional_metadata`; con el contrato actual no existe un camino real que
+  produzca ese tamaño.
 
 Alcance:
 - Detectar ChangesToken inválido o expirado.
