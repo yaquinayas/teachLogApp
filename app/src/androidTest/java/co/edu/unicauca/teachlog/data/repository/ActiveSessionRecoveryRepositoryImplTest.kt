@@ -10,7 +10,7 @@ import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
 import co.edu.unicauca.teachlog.data.remote.dto.StoredActivityEventDto
 import co.edu.unicauca.teachlog.data.remote.dto.AcademicGroupDto
-import co.edu.unicauca.teachlog.data.remote.dto.AcademicPeriodDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionPeriodDto
 import co.edu.unicauca.teachlog.data.remote.dto.CourseDto
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
@@ -136,7 +136,7 @@ class ActiveSessionRecoveryRepositoryImplTest {
         val ACTIVE_SESSION = ActivitySessionDetailDto(
             id = "22222222-2222-4222-8222-222222222222",
             teaching_context_id = "11111111-1111-4111-8111-111111111111",
-            period = AcademicPeriodDto(
+            period = ActivitySessionPeriodDto(
                 id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
                 code = "2026A",
                 label = "Primer periodo 2026",

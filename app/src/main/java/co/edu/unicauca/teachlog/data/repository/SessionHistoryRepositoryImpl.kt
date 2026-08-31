@@ -115,7 +115,7 @@ class SessionHistoryRepositoryImpl(
                     teachingContextId = remote.teaching_context_id,
                     periodId = remote.period?.id,
                     periodCode = remote.period?.code,
-                    periodLabel = remote.period?.label,
+                    periodLabel = remote.period?.displayName,
                     periodStartDate = remote.period?.start_date,
                     periodEndDate = remote.period?.end_date,
                     courseId = remote.course?.id,

@@ -20,7 +20,7 @@ data class ActivitySessionDetailDto(
     val id: String,
     val teacher_id: String,
     val teaching_context_id: String,
-    val period: AcademicPeriodDto? = null,
+    val period: ActivitySessionPeriodDto? = null,
     val course: CourseDto? = null,
     val group: AcademicGroupDto? = null,
     val state: String,
@@ -31,6 +31,19 @@ data class ActivitySessionDetailDto(
     val segments: List<ActivitySegmentDto> = emptyList(),
     val events: List<StoredActivityEventDto> = emptyList(),
 )
+
+@Serializable
+data class ActivitySessionPeriodDto(
+    val id: String,
+    val code: String,
+    val name: String? = null,
+    val label: String? = null,
+    val start_date: String? = null,
+    val end_date: String? = null,
+) {
+    val displayName: String?
+        get() = label ?: name
+}
 
 @Serializable
 data class ActivitySegmentDto(

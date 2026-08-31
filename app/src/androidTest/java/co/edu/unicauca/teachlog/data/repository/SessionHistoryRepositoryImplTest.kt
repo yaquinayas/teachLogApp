@@ -9,7 +9,7 @@ import co.edu.unicauca.teachlog.data.remote.dto.ActivitySegmentDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionDetailDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
 import co.edu.unicauca.teachlog.data.remote.dto.AcademicGroupDto
-import co.edu.unicauca.teachlog.data.remote.dto.AcademicPeriodDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionPeriodDto
 import co.edu.unicauca.teachlog.data.remote.dto.CourseDto
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import java.time.Instant
@@ -161,7 +161,7 @@ class SessionHistoryRepositoryImplTest {
         fun detail(id: String, version: Long) = ActivitySessionDetailDto(
             id = id,
             teaching_context_id = "11111111-1111-4111-8111-111111111111",
-            period = AcademicPeriodDto(
+            period = ActivitySessionPeriodDto(
                 id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
                 code = "2026A",
                 label = "Primer periodo 2026",
