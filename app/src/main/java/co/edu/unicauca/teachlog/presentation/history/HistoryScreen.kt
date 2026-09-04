@@ -267,7 +267,7 @@ private fun formatTime(value: java.time.Instant) =
     TIME_FORMAT.format(value.atZone(ZoneId.systemDefault()))
 private fun dateLabel(value: LocalDate): String = value.format(DATE_FORMAT)
 private fun formatDuration(value: Duration): String =
-    "${value.toHours()} h ${value.toMinutesPart()} min"
+    "${value.toHours()} h ${value.toMinutes() % 60} min"
 private fun syncLabel(value: SessionSyncState): String = when (value) {
     SessionSyncState.PENDING, SessionSyncState.SYNCING -> "Pendiente de sincronizar"
     SessionSyncState.SYNCED -> "Sincronizado"

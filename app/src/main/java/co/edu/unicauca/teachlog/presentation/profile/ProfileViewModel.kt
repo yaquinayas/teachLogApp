@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.edu.unicauca.teachlog.core.auth.JwtClaimsReader
 import co.edu.unicauca.teachlog.domain.model.OnboardingStatus
-import co.edu.unicauca.teachlog.domain.repository.EventSyncRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
 import co.edu.unicauca.teachlog.domain.repository.HealthSyncScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +15,6 @@ class ProfileViewModel(
     private val tokenProvider: suspend () -> String?,
     private val clearCredentials: suspend () -> Unit,
     private val onboardingStatusProvider: suspend () -> OnboardingStatus,
-    private val eventSyncRepository: EventSyncRepository,
     private val eventSyncScheduler: EventSyncScheduler,
     private val healthSyncScheduler: HealthSyncScheduler,
     private val claimsReader: JwtClaimsReader = JwtClaimsReader(),
@@ -46,7 +44,6 @@ class ProfileViewModel(
             _state.update { it.copy(isLoggingOut = true, message = null) }
             val teacher = teacherId
             if (teacher != null) {
-                runCatching { syncUntilNoProgress(teacher) }
                 eventSyncScheduler.cancelSync(teacher)
                 healthSyncScheduler.cancel(teacher)
             }
@@ -56,11 +53,4 @@ class ProfileViewModel(
         }
     }
 
-    private suspend fun syncUntilNoProgress(teacherId: String) {
-        while (true) {
-            val result = eventSyncRepository.syncNextBatch(teacherId)
-            if (result.sentCount == 0) return
-            if (result.syncedCount + result.errorCount == 0) return
-        }
-    }
 }
