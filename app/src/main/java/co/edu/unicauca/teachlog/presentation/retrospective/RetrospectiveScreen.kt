@@ -46,6 +46,7 @@ import java.time.format.DateTimeFormatter
 fun RetrospectiveScreen(
     viewModel: RetrospectiveViewModel,
     onClose: () -> Unit,
+    onSaved: () -> Unit,
     onSuggestActivity: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
@@ -64,7 +65,7 @@ fun RetrospectiveScreen(
             onDurationChange = viewModel::updateDuration,
             onAdd = viewModel::addActivity,
             onRemoveCurrent = viewModel::removeCurrentActivity,
-            onSave = { viewModel.save(onClose) },
+            onSave = { viewModel.save(onSaved) },
             onBack = viewModel::backToSetup,
         )
     }

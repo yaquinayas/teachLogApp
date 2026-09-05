@@ -3,6 +3,7 @@ package co.edu.unicauca.teachlog.presentation.retrospective
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
 import java.time.LocalDate
@@ -88,5 +89,25 @@ class RetrospectiveScreenTest {
 
         composeRule.onNodeWithText("Planeación").assertIsDisplayed()
         composeRule.onNodeWithText("Actualizando actividades…").assertIsDisplayed()
+    }
+
+    @Test
+    fun dateButtonOpensCalendar() {
+        composeRule.setContent {
+            RetrospectiveSetup(
+                state = RetrospectiveState(
+                    date = LocalDate.parse("2026-09-05"),
+                    startTime = LocalTime.parse("08:00"),
+                    isLoadingContexts = false,
+                ),
+                onSelectContext = {},
+                onDateChange = {},
+                onContinue = {},
+                onClose = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Fecha: 2026-09-05").performClick()
+        composeRule.onNodeWithText("Aceptar").assertIsDisplayed()
     }
 }

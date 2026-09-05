@@ -8,13 +8,17 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -55,10 +59,19 @@ fun MainScreen(
     onLoggedOut: () -> Unit,
 ) {
     val profileState by profileViewModel.state.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
     var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
     var isRetrospectiveOpen by rememberSaveable { mutableStateOf(false) }
     var isSuggestionOpen by rememberSaveable { mutableStateOf(false) }
     var isHealthConnectOpen by rememberSaveable { mutableStateOf(false) }
+    var confirmationMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(confirmationMessage) {
+        confirmationMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            confirmationMessage = null
+        }
+    }
 
     if (isHealthConnectOpen) {
         HealthConnectScreen(
@@ -77,12 +90,18 @@ fun MainScreen(
         RetrospectiveScreen(
             retrospectiveViewModel,
             onClose = { isRetrospectiveOpen = false },
+            onSaved = {
+                isRetrospectiveOpen = false
+                selectedRoute = Routes.HOME
+                confirmationMessage = "Registro de actividad pasada guardado"
+            },
             onSuggestActivity = { isSuggestionOpen = true },
         )
         return
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             NavigationBar {
                 MainDestination.entries.forEach { destination ->
