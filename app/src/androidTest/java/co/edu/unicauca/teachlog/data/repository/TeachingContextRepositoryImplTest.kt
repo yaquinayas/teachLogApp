@@ -58,12 +58,35 @@ class TeachingContextRepositoryImplTest {
         assertEquals(emptyList<Any>(), anotherTeacher)
     }
 
+    @Test
+    fun cachedContextsAndTimestampCanBeReadWithoutCallingBackend() = runBlocking {
+        val api = FakeTeachingContextsApi(listOf(CONTEXT))
+        val repository = TeachingContextRepositoryImpl(
+            database = database,
+            api = api,
+            clock = Clock.fixed(Instant.parse("2026-08-23T12:00:00Z"), ZoneOffset.UTC),
+        )
+        repository.getSelectableContexts(TEACHER_ID)
+        val callsAfterRefresh = api.calls
+
+        val cached = repository.getCachedSelectableContexts(TEACHER_ID)
+
+        assertEquals(listOf("Programación I"), cached.map { it.course.name })
+        assertEquals(callsAfterRefresh, api.calls)
+        assertEquals(
+            Instant.parse("2026-08-23T12:00:00Z").toEpochMilli(),
+            repository.getCacheLastUpdatedAt(TEACHER_ID),
+        )
+    }
+
     private class FakeTeachingContextsApi(
         private val contexts: List<TeachingContextDto>,
     ) : TeachingContextsApi {
         var failure: Throwable? = null
+        var calls: Int = 0
 
         override suspend fun getTeachingContexts(): TeachingContextsResponseDto {
+            calls += 1
             failure?.let { throw it }
             return TeachingContextsResponseDto(contexts)
         }

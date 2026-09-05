@@ -35,6 +35,15 @@ interface ActivityDefinitionDao {
     ): List<ActivityDefinitionEntity>
 
     @Query(
+        "SELECT MAX(cachedAtEpochMillis) FROM activity_definitions " +
+            "WHERE teacherId = :teacherId AND teachingContextId = :teachingContextId"
+    )
+    suspend fun getLastCachedAt(
+        teacherId: String,
+        teachingContextId: String,
+    ): Long?
+
+    @Query(
         "SELECT * FROM activity_definitions WHERE teacherId = :teacherId " +
             "AND teachingContextId = :teachingContextId AND isActive = 1 " +
             "AND lastUsedAtEpochMillis IS NOT NULL ORDER BY lastUsedAtEpochMillis DESC LIMIT :limit"

@@ -16,6 +16,31 @@ class ActivityDefinitionRepositoryImpl(
     private val api: ActivityDefinitionsApi,
     private val clock: Clock = Clock.systemUTC(),
 ) : ActivityDefinitionRepository {
+    override suspend fun getCachedPage(
+        teacherId: String,
+        search: String,
+        offset: Int,
+        teachingContextId: String?,
+    ): List<ActivityDefinition> {
+        require(offset >= 0) { "Offset cannot be negative" }
+        val normalizedSearch = search.trim()
+        return database.activityDefinitionDao().getActivePage(
+            teacherId = teacherId,
+            teachingContextId = teachingContextId.orEmpty(),
+            search = normalizedSearch.takeIf { it.length >= MIN_SEARCH_LENGTH }.orEmpty(),
+            limit = PAGE_SIZE,
+            offset = offset,
+        ).map { it.toDomain() }
+    }
+
+    override suspend fun getCacheLastUpdatedAt(
+        teacherId: String,
+        teachingContextId: String?,
+    ): Long? = database.activityDefinitionDao().getLastCachedAt(
+        teacherId,
+        teachingContextId.orEmpty(),
+    )
+
     override suspend fun loadPage(
         teacherId: String,
         search: String,
@@ -66,15 +91,7 @@ class ActivityDefinitionRepositoryImpl(
                         teachingContextId = teachingContextId?.let(UUID::fromString)
                     )
                 }
-        }.getOrElse {
-            database.activityDefinitionDao().getActivePage(
-                teacherId = teacherId,
-                teachingContextId = teachingContextId.orEmpty(),
-                search = normalizedSearch.takeIf { it.length >= MIN_SEARCH_LENGTH }.orEmpty(),
-                limit = PAGE_SIZE,
-                offset = offset,
-            ).map { it.toDomain() }
-        }
+        }.getOrElse { getCachedPage(teacherId, normalizedSearch, offset, teachingContextId) }
     }
 
     override suspend fun getRecent(

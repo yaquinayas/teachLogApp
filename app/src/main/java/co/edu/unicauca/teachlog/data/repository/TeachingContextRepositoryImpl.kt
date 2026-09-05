@@ -19,6 +19,12 @@ class TeachingContextRepositoryImpl(
     private val api: TeachingContextsApi,
     private val clock: Clock = Clock.systemUTC(),
 ) : TeachingContextRepository {
+    override suspend fun getCachedSelectableContexts(teacherId: String): List<TeachingContext> =
+        database.teachingContextDao().getByTeacher(teacherId).map { it.toDomain() }
+
+    override suspend fun getCacheLastUpdatedAt(teacherId: String): Long? =
+        database.teachingContextDao().getLastCachedAt(teacherId)
+
     override suspend fun getSelectableContexts(teacherId: String): List<TeachingContext> =
         runCatching {
             val contexts = api.getTeachingContexts().contexts
@@ -29,9 +35,7 @@ class TeachingContextRepositoryImpl(
                 )
             }
             contexts.map { it.toDomain() }
-        }.getOrElse {
-            database.teachingContextDao().getByTeacher(teacherId).map { it.toDomain() }
-        }
+        }.getOrElse { getCachedSelectableContexts(teacherId) }
 
     private fun TeachingContextDto.toEntity(
         teacherId: String,

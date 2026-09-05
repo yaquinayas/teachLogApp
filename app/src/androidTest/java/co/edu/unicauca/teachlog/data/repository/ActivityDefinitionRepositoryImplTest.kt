@@ -54,6 +54,26 @@ class ActivityDefinitionRepositoryImplTest {
     }
 
     @Test
+    fun cachedPageCanBeReadWithoutCallingBackend() = runBlocking {
+        val api = FakeActivityDefinitionsApi(listOf(DEFINITION))
+        val repository = repository(api)
+        repository.loadPage(TEACHER_ID, teachingContextId = CONTEXT_ID)
+        api.lastTeachingContextId = null
+
+        val cached = repository.getCachedPage(
+            TEACHER_ID,
+            teachingContextId = CONTEXT_ID,
+        )
+
+        assertEquals(listOf("Planeación"), cached.map { it.name })
+        assertNull(api.lastTeachingContextId)
+        assertEquals(
+            Instant.parse("2026-08-17T13:00:00Z").toEpochMilli(),
+            repository.getCacheLastUpdatedAt(TEACHER_ID, CONTEXT_ID),
+        )
+    }
+
+    @Test
     fun recentUsageSurvivesCatalogRefresh() = runBlocking {
         val api = FakeActivityDefinitionsApi(listOf(DEFINITION))
         val repository = repository(api)

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class RetrospectiveViewModel(
@@ -41,9 +42,16 @@ class RetrospectiveViewModel(
     private var teacherId: String? = null
     private var draftId = UUID.randomUUID()
     private var activityLoadJob: Job? = null
+    private var activityLoadKey: Pair<String, String>? = null
+    private var contextLoadJob: Job? = null
 
     init {
-        viewModelScope.launch {
+        loadContexts()
+    }
+
+    private fun loadContexts() {
+        if (contextLoadJob?.isActive == true) return
+        contextLoadJob = viewModelScope.launch {
             teacherId = teacherIdProvider()
             val teacher = teacherId
             if (teacher == null) {
@@ -52,12 +60,27 @@ class RetrospectiveViewModel(
                 }
                 return@launch
             }
+            val cached = runCatching {
+                teachingContextRepository.getCachedSelectableContexts(teacher)
+            }.getOrDefault(emptyList())
+            val cachedAt = runCatching {
+                teachingContextRepository.getCacheLastUpdatedAt(teacher)
+            }.getOrNull()
+            _state.update {
+                it.copy(
+                    teachingContexts = cached,
+                    isLoadingContexts = cached.isEmpty(),
+                    isRefreshingContexts = !isCacheFresh(cachedAt),
+                )
+            }
+            if (isCacheFresh(cachedAt)) return@launch
             runCatching { teachingContextRepository.getSelectableContexts(teacher) }
                 .onSuccess { contexts ->
                     _state.update {
                         it.copy(
                             teachingContexts = contexts,
                             isLoadingContexts = false,
+                            isRefreshingContexts = false,
                             message = if (contexts.isEmpty()) {
                                 "No tienes contextos académicos disponibles."
                             } else null,
@@ -68,6 +91,7 @@ class RetrospectiveViewModel(
                     _state.update {
                         it.copy(
                             isLoadingContexts = false,
+                            isRefreshingContexts = false,
                             message = "No fue posible cargar los contextos académicos.",
                         )
                     }
@@ -211,10 +235,13 @@ class RetrospectiveViewModel(
     }
 
     private fun loadActivities(search: String) {
+        val contextId = _state.value.selectedTeachingContext?.id?.toString() ?: return
+        val key = contextId to search
+        if (activityLoadKey == key && activityLoadJob?.isActive == true) return
         activityLoadJob?.cancel()
+        activityLoadKey = key
         activityLoadJob = viewModelScope.launch {
             val teacher = teacherId ?: return@launch
-            val contextId = _state.value.selectedTeachingContext?.id?.toString() ?: return@launch
             val cached = runCatching {
                 activityRepository.getCachedPage(
                     teacherId = teacher,
@@ -222,15 +249,21 @@ class RetrospectiveViewModel(
                     teachingContextId = contextId,
                 )
             }.getOrDefault(emptyList())
+            val cachedAt = runCatching {
+                activityRepository.getCacheLastUpdatedAt(teacher, contextId)
+            }.getOrNull()
+            val shouldRefresh = search.isNotBlank() || !isCacheFresh(cachedAt)
             if (isCurrentActivityQuery(contextId, search)) {
                 _state.update {
                     it.copy(
                         activities = cached,
                         isLoadingActivities = cached.isEmpty(),
-                        isRefreshingActivities = true,
+                        isRefreshingActivities = shouldRefresh,
                     )
                 }
             }
+            if (!shouldRefresh) return@launch
+            if (search.isNotBlank()) delay(SEARCH_DEBOUNCE_MILLIS)
             runCatching {
                 activityRepository.loadPage(teacher, search, teachingContextId = contextId)
             }.onSuccess { page ->
@@ -264,6 +297,11 @@ class RetrospectiveViewModel(
     private fun isCurrentActivityQuery(contextId: String, search: String): Boolean =
         _state.value.selectedTeachingContext?.id?.toString() == contextId &&
             _state.value.search == search
+
+    private fun isCacheFresh(cachedAtEpochMillis: Long?): Boolean {
+        val cachedAt = cachedAtEpochMillis ?: return false
+        return clock.millis() - cachedAt in 0 until CACHE_TTL_MILLIS
+    }
 
     private fun validateCurrentEntry(state: RetrospectiveState): LocalDateTime? {
         val entry = state.entries.lastOrNull()
@@ -321,6 +359,11 @@ class RetrospectiveViewModel(
                 }
             }
         }
+
+    private companion object {
+        const val CACHE_TTL_MILLIS = 5 * 60 * 1000L
+        const val SEARCH_DEBOUNCE_MILLIS = 300L
+    }
 }
 
 private fun List<RetrospectiveActivityEntry>.replaceLast(

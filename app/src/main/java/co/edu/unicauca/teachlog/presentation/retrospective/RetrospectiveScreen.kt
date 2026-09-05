@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -15,11 +16,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,11 +32,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.Instant
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -75,21 +83,36 @@ fun RetrospectiveScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RetrospectiveSetup(
+fun RetrospectiveSetup(
     state: RetrospectiveState,
     onSelectContext: (co.edu.unicauca.teachlog.domain.model.TeachingContext) -> Unit,
     onDateChange: (LocalDate) -> Unit,
     onContinue: () -> Unit,
     onClose: () -> Unit,
 ) {
-    var dateText by remember(state.date) { mutableStateOf(state.date.toString()) }
+    var showDatePicker by remember { mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Text("Registrar actividad pasada", style = MaterialTheme.typography.headlineSmall) }
         item { Text("1. Contexto y fecha", style = MaterialTheme.typography.titleMedium) }
+        if (state.isRefreshingContexts) {
+            item {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Text("Actualizando contextos…")
+                }
+            }
+        }
         if (state.isLoadingContexts) {
             item { Text("Cargando contextos…") }
         } else {
@@ -108,15 +131,10 @@ private fun RetrospectiveSetup(
             }
         }
         item {
-            OutlinedTextField(
-                value = dateText,
-                onValueChange = { value ->
-                    dateText = value
-                    runCatching { LocalDate.parse(value) }.getOrNull()?.let(onDateChange)
-                },
-                label = { Text("Fecha (AAAA-MM-DD)") },
+            OutlinedButton(
+                onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth(),
-            )
+            ) { Text("Fecha: ${state.date}") }
         }
         item {
             Button(
@@ -129,6 +147,45 @@ private fun RetrospectiveSetup(
         state.message?.let { message ->
             item { Text(message, color = MaterialTheme.colorScheme.error) }
         }
+    }
+    if (showDatePicker) {
+        CalendarDateDialog(
+            initialDate = state.date,
+            onDismiss = { showDatePicker = false },
+            onConfirm = { date ->
+                showDatePicker = false
+                onDateChange(date)
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarDateDialog(
+    initialDate: LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalDate) -> Unit,
+) {
+    val pickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initialDate.atStartOfDay(ZoneOffset.UTC)
+            .toInstant().toEpochMilli(),
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val selected = pickerState.selectedDateMillis?.let { millis ->
+                        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                    } ?: initialDate
+                    onConfirm(selected)
+                },
+            ) { Text("Aceptar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    ) {
+        DatePicker(state = pickerState)
     }
 }
 
@@ -262,8 +319,14 @@ internal fun ActivityDialog(
             Column {
                 OutlinedTextField(state.search, onSearch, label = { Text("Buscar") })
                 if (state.isRefreshingActivities) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircularProgressIndicator()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
                         Text("Actualizando actividades…")
                     }
                 }

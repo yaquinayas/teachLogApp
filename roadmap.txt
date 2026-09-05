@@ -489,6 +489,9 @@ Trabajo:
 9. ✅ Mostrar inmediatamente el catálogo contextual almacenado en Room al abrir
    el selector retrospectivo y actualizarlo en segundo plano desde backend sin
    ocultar los resultados locales.
+10. ✅ Aplicar a contextos y actividades una vigencia local de cinco minutos,
+    reutilizar peticiones equivalentes en curso y usar debounce de 300 ms en
+    búsquedas. La fecha del registro se selecciona mediante calendario Material 3.
 
 Dependencias:
 - GET /activity-sessions con started_from/started_to para apoyar la consulta de

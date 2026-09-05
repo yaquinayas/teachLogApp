@@ -30,6 +30,7 @@ data class RetrospectiveState(
     val teachingContexts: List<TeachingContext> = emptyList(),
     val selectedTeachingContext: TeachingContext? = null,
     val isLoadingContexts: Boolean = true,
+    val isRefreshingContexts: Boolean = false,
     val isSelectorOpen: Boolean = false,
     val activities: List<ActivityDefinition> = emptyList(),
     val search: String = "",

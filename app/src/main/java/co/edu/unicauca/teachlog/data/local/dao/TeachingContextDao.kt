@@ -18,4 +18,7 @@ interface TeachingContextDao {
             "ORDER BY periodStartDate DESC, courseName, groupName"
     )
     suspend fun getByTeacher(teacherId: String): List<TeachingContextEntity>
+
+    @Query("SELECT MAX(cachedAtEpochMillis) FROM teaching_contexts WHERE teacherId = :teacherId")
+    suspend fun getLastCachedAt(teacherId: String): Long?
 }
