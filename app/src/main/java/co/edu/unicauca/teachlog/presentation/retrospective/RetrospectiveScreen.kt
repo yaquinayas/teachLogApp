@@ -3,13 +3,18 @@ package co.edu.unicauca.teachlog.presentation.retrospective
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -22,10 +27,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import co.edu.unicauca.teachlog.presentation.sessioneditor.SessionEditorScreen
-import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -36,22 +41,24 @@ fun RetrospectiveScreen(
     onSuggestActivity: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
-    val editor = state.editorDraft
-    if (editor != null) {
-        SessionEditorScreen(
-            draft = editor,
-            errors = state.editorErrors,
-            message = state.message,
-            isSaving = state.isSaving,
-            onSelectActivity = viewModel::selectEditorPeriod,
-            onSplit = viewModel::split,
-            onUpdatePeriod = viewModel::updatePeriod,
-            onUpdateSessionRange = viewModel::updateRange,
-            onSave = { viewModel.submitEditor(onClose) },
-            onClose = viewModel::closeEditor,
+    when (state.step) {
+        RetrospectiveStep.SETUP -> RetrospectiveSetup(
+            state = state,
+            onSelectContext = viewModel::selectTeachingContext,
+            onDateChange = viewModel::updateDate,
+            onContinue = viewModel::continueToActivities,
+            onClose = onClose,
         )
-    } else {
-        RetrospectiveForm(state, viewModel, onClose)
+        RetrospectiveStep.ACTIVITIES -> RetrospectiveActivities(
+            state = state,
+            onStartChange = viewModel::updateStart,
+            onSelectActivity = viewModel::openSelector,
+            onDurationChange = viewModel::updateDuration,
+            onAdd = viewModel::addActivity,
+            onRemoveCurrent = viewModel::removeCurrentActivity,
+            onSave = { viewModel.save(onClose) },
+            onBack = viewModel::backToSetup,
+        )
     }
 
     if (state.isSelectorOpen) {
@@ -59,7 +66,7 @@ fun RetrospectiveScreen(
             state = state,
             onDismiss = viewModel::closeSelector,
             onSearch = viewModel::updateSearch,
-            onSelect = viewModel::applySelectedToPendingPeriod,
+            onSelect = viewModel::selectActivity,
             onSuggestActivity = {
                 viewModel.closeSelector()
                 onSuggestActivity()
@@ -69,86 +76,179 @@ fun RetrospectiveScreen(
 }
 
 @Composable
-private fun RetrospectiveForm(
+private fun RetrospectiveSetup(
     state: RetrospectiveState,
-    viewModel: RetrospectiveViewModel,
+    onSelectContext: (co.edu.unicauca.teachlog.domain.model.TeachingContext) -> Unit,
+    onDateChange: (LocalDate) -> Unit,
+    onContinue: () -> Unit,
     onClose: () -> Unit,
 ) {
     var dateText by remember(state.date) { mutableStateOf(state.date.toString()) }
-    var startText by remember(state.startTime) { mutableStateOf(state.startTime.format(TIME_FORMAT)) }
-    var endText by remember(state.endTime) { mutableStateOf(state.endTime.format(TIME_FORMAT)) }
-    Column(
+    LazyColumn(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Registrar actividad pasada", style = MaterialTheme.typography.headlineSmall)
-        Text("Contexto académico", style = MaterialTheme.typography.titleMedium)
+        item { Text("Registrar actividad pasada", style = MaterialTheme.typography.headlineSmall) }
+        item { Text("1. Contexto y fecha", style = MaterialTheme.typography.titleMedium) }
         if (state.isLoadingContexts) {
-            Text("Cargando contextos…")
+            item { Text("Cargando contextos…") }
         } else {
-            state.teachingContexts.forEach { context ->
+            items(state.teachingContexts, key = { it.id }) { context ->
                 OutlinedButton(
-                    onClick = { viewModel.selectTeachingContext(context) },
+                    onClick = { onSelectContext(context) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    val prefix = if (state.selectedTeachingContext?.id == context.id) "Seleccionado: " else ""
+                    val prefix = if (state.selectedTeachingContext?.id == context.id) {
+                        "Seleccionado: "
+                    } else {
+                        ""
+                    }
                     Text("$prefix${context.course.name} · ${context.group.name} · ${context.period.label}")
                 }
             }
         }
-        OutlinedTextField(
-            value = dateText,
-            onValueChange = { value ->
-                dateText = value
-                runCatching { LocalDate.parse(value) }.getOrNull()?.let(viewModel::updateDate)
-            },
-            label = { Text("Fecha (AAAA-MM-DD)") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = startText,
-            onValueChange = { value ->
-                startText = value
-                parseTime(value)?.let(viewModel::updateStart)
-            },
-            label = { Text("Hora de inicio (HH:mm)") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = endText,
-            onValueChange = { value ->
-                endText = value
-                parseTime(value)?.let(viewModel::updateEnd)
-            },
-            label = { Text("Hora de finalización (HH:mm)") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        val seconds = Duration.between(state.startTime, state.endTime).seconds.let {
-            if (it > 0) it else it + Duration.ofDays(1).seconds
+        item {
+            OutlinedTextField(
+                value = dateText,
+                onValueChange = { value ->
+                    dateText = value
+                    runCatching { LocalDate.parse(value) }.getOrNull()?.let(onDateChange)
+                },
+                label = { Text("Fecha (AAAA-MM-DD)") },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        Text("Duración calculada: ${seconds / 3600} h ${(seconds % 3600) / 60} min")
-        OutlinedButton(onClick = viewModel::openSelector, modifier = Modifier.fillMaxWidth()) {
-            Text(state.selectedActivity?.name ?: "Seleccionar actividad (opcional)")
+        item {
+            Button(
+                onClick = onContinue,
+                enabled = state.selectedTeachingContext != null,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Continuar") }
         }
-        Button(
-            onClick = { viewModel.saveDirect(onClose) },
-            enabled = !state.isSaving && state.selectedTeachingContext != null,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Guardar") }
-        OutlinedButton(
-            onClick = viewModel::distribute,
-            enabled = state.selectedTeachingContext != null,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Distribuir el tiempo")
+        item { TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") } }
+        state.message?.let { message ->
+            item { Text(message, color = MaterialTheme.colorScheme.error) }
         }
-        TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
-        state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
 
 @Composable
-private fun ActivityDialog(
+internal fun RetrospectiveActivities(
+    state: RetrospectiveState,
+    onStartChange: (LocalTime) -> Unit,
+    onSelectActivity: () -> Unit,
+    onDurationChange: (String) -> Unit,
+    onAdd: () -> Unit,
+    onRemoveCurrent: () -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit,
+) {
+    LazyColumn(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { Text("Registrar actividad pasada", style = MaterialTheme.typography.headlineSmall) }
+        item { Text("2. Actividades", style = MaterialTheme.typography.titleMedium) }
+        itemsIndexed(state.entries, key = { _, entry -> entry.id }) { index, entry ->
+            val isCurrent = index == state.entries.lastIndex
+            ActivityEntryCard(
+                index = index,
+                entry = entry,
+                isCurrent = isCurrent,
+                canEditStart = isCurrent && index == 0,
+                onStartChange = onStartChange,
+                onSelectActivity = onSelectActivity,
+                onDurationChange = onDurationChange,
+            )
+        }
+        state.entries.lastOrNull()?.endedAt()?.let { end ->
+            item { Text("Hora final del bloque: ${formatDateTime(end)}") }
+        }
+        item {
+            OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
+                Text("Agregar otra actividad")
+            }
+        }
+        if (state.entries.size > 1) {
+            item {
+                TextButton(onClick = onRemoveCurrent, modifier = Modifier.fillMaxWidth()) {
+                    Text("Eliminar actividad actual")
+                }
+            }
+        }
+        item {
+            Button(
+                onClick = onSave,
+                enabled = !state.isSaving,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (state.isSaving) CircularProgressIndicator() else Text("Guardar registro")
+            }
+        }
+        item { TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Volver") } }
+        state.message?.let { message ->
+            item { Text(message, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+@Composable
+private fun ActivityEntryCard(
+    index: Int,
+    entry: RetrospectiveActivityEntry,
+    isCurrent: Boolean,
+    canEditStart: Boolean,
+    onStartChange: (LocalTime) -> Unit,
+    onSelectActivity: () -> Unit,
+    onDurationChange: (String) -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Actividad ${index + 1}", style = MaterialTheme.typography.titleMedium)
+                if (!isCurrent) Text("Bloqueada", style = MaterialTheme.typography.labelMedium)
+            }
+            if (canEditStart) {
+                var startText by remember(entry.startedAt) {
+                    mutableStateOf(entry.startedAt.toLocalTime().format(TIME_FORMAT))
+                }
+                OutlinedTextField(
+                    value = startText,
+                    onValueChange = { value ->
+                        startText = value
+                        parseTime(value)?.let(onStartChange)
+                    },
+                    label = { Text("Hora inicial (HH:mm)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text("Hora inicial: ${formatDateTime(entry.startedAt)}")
+            }
+            if (isCurrent) {
+                OutlinedButton(onClick = onSelectActivity, modifier = Modifier.fillMaxWidth()) {
+                    Text(entry.activity?.name ?: "Seleccionar actividad")
+                }
+                OutlinedTextField(
+                    value = entry.durationMinutes,
+                    onValueChange = onDurationChange,
+                    label = { Text("Duración (minutos)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text("Actividad: ${entry.activity?.name.orEmpty()}")
+                Text("Duración: ${entry.durationMinutes} min")
+            }
+            entry.endedAt()?.let { Text("Hora final: ${formatDateTime(it)}") }
+        }
+    }
+}
+
+@Composable
+internal fun ActivityDialog(
     state: RetrospectiveState,
     onDismiss: () -> Unit,
     onSearch: (String) -> Unit,
@@ -161,12 +261,23 @@ private fun ActivityDialog(
         text = {
             Column {
                 OutlinedTextField(state.search, onSearch, label = { Text("Buscar") })
-                LazyColumn {
-                    items(state.activities, key = { it.id }) { activity ->
-                        Text(
-                            activity.name,
-                            Modifier.fillMaxWidth().clickable { onSelect(activity) }.padding(12.dp),
-                        )
+                if (state.isRefreshingActivities) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator()
+                        Text("Actualizando actividades…")
+                    }
+                }
+                if (state.isLoadingActivities && state.activities.isEmpty()) {
+                    Text("Cargando actividades…")
+                }
+                if (state.activities.isNotEmpty()) {
+                    LazyColumn {
+                        items(state.activities, key = { it.id }) { activity ->
+                            Text(
+                                activity.name,
+                                Modifier.fillMaxWidth().clickable { onSelect(activity) }.padding(12.dp),
+                            )
+                        }
                     }
                 }
                 TextButton(onClick = onSuggestActivity) { Text("Sugerir una actividad") }
@@ -178,6 +289,8 @@ private fun ActivityDialog(
 }
 
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
+private val DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 private fun parseTime(value: String): LocalTime? = runCatching {
     LocalTime.parse(value, TIME_FORMAT)
 }.getOrNull()
+private fun formatDateTime(value: LocalDateTime): String = value.format(DATE_TIME_FORMAT)

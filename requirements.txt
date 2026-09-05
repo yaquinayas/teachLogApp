@@ -827,18 +827,28 @@ que trabajó durante un periodo determinado.
 
 Formulario inicial:
 
--   Fecha.
--   Hora de inicio.
--   Hora de finalización.
--   Duración calculada.
--   Actividad opcional.
+-   Primera vista: contexto académico y fecha.
+-   Segunda vista: construcción secuencial del bloque de actividades.
+-   Para la primera actividad: hora inicial, actividad y duración.
+-   La hora final se calcula como hora inicial más duración.
+-   Al agregar otra actividad, la anterior queda bloqueada y la nueva comienza
+    automáticamente en la hora final anterior.
+-   En cada nueva actividad solo se seleccionan actividad y duración.
+-   Solo la última actividad del bloque permanece editable.
+-   Para corregir una actividad bloqueada deben eliminarse primero todas las
+    actividades posteriores.
+-   La hora final del registro corresponde a la hora final de la última actividad.
 
 El usuario podrá:
 
--   Guardar directamente.
--   Distribuir el tiempo entre varias actividades antes de guardar.
--   Dejarlo parcial o totalmente sin clasificar para completarlo
-    posteriormente.
+-   Agregar una o varias actividades contiguas.
+-   Eliminar la última actividad para corregir la actividad anterior.
+-   Guardar cuando todas las actividades tengan actividad y duración válida.
+
+El registro retrospectivo no admite espacios internos, solapamientos ni tiempo
+sin clasificar. La duración debe ser mayor que cero y el bloque completo debe
+estar dentro del periodo académico seleccionado y no solaparse con sesiones
+existentes.
 
 El registro retrospectivo es diferente de editar una sesión existente.
 

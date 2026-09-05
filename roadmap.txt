@@ -462,18 +462,20 @@ Objetivo:
 Permitir registrar retrospectivamente un intervalo de trabajo.
 
 Trabajo:
-1. ✅ Implementar fecha, hora inicial, hora final, duración calculada y actividad
-   opcional. El formulario resuelve horas únicas, rechaza horas inexistentes y,
-   por ahora, usa el primer offset válido cuando la hora es ambigua.
+1. ✅ Implementar un primer paso de contexto académico y fecha, seguido de un
+   constructor secuencial de actividades. La primera define hora inicial,
+   actividad y duración; las siguientes infieren su inicio desde el final de la
+   anterior. El flujo rechaza horas inexistentes y usa el primer offset válido
+   cuando la hora es ambigua.
 2. ✅ Diferenciar capture_mode retrospectivo de captura en vivo en el modelo,
    persistencia y evento SessionStarted.
-3. ✅ Permitir guardar directamente o abrir el editor temporal. Guardar prepara
-   el batch si existe clasificación completa; sin actividad conserva el borrador
-   y abre el editor reutilizable para completar la distribución.
-4. ✅ Permitir conservar localmente un borrador parcial o totalmente sin
-   clasificar y bloquear la creación/sincronización hasta clasificar todo el
-   tiempo activo. La preparación crea en una transacción Room la sesión local y
-   el batch atómico; el rechazo conserva el borrador y marca todo el lote Error.
+3. ✅ Construir un bloque continuo donde cada hora final se calcula desde la
+   duración, las actividades anteriores quedan bloqueadas y solo la última puede
+   editarse. Para corregir una anterior deben eliminarse las posteriores.
+4. ✅ Preparar el envío únicamente cuando todas las actividades tengan duración
+   válida y clasificación. La preparación crea en una transacción Room la sesión
+   local y el batch atómico; el rechazo conserva el borrador y marca todo el lote
+   Error.
 5. ✅ Consultar periodos existentes y detectar solapamientos. Se valida primero
    Room y luego `GET /activity-sessions` por rango con paginación de 100. Si no
    hay red se prepara el lote offline y el backend conserva la validación
@@ -484,6 +486,9 @@ Trabajo:
 8. ✅ Asociar el borrador retrospectivo a un contexto seleccionable, validar el
    intervalo contra su periodo, usar catálogo contextual y enviar el contexto
    en `SessionStarted`.
+9. ✅ Mostrar inmediatamente el catálogo contextual almacenado en Room al abrir
+   el selector retrospectivo y actualizarlo en segundo plano desde backend sin
+   ocultar los resultados locales.
 
 Dependencias:
 - GET /activity-sessions con started_from/started_to para apoyar la consulta de
@@ -509,7 +514,8 @@ Elementos por definir:
   debe pertenecer a un contexto retornado como seleccionable por backend.
 
 Criterio de cierre:
-- ✅ Se registra un periodo pasado válido con contexto y catálogo contextual.
+- ✅ Se registra un bloque pasado continuo con una o varias actividades, contexto
+  y catálogo contextual.
 - ✅ Los conflictos se muestran antes de guardar.
 - ✅ El registro retrospectivo queda distinguible de una edición.
 

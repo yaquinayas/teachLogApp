@@ -1,18 +1,32 @@
 package co.edu.unicauca.teachlog.presentation.retrospective
 
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
-import co.edu.unicauca.teachlog.domain.model.DraftValidationError
-import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
 import co.edu.unicauca.teachlog.domain.model.TeachingContext
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.UUID
+
+enum class RetrospectiveStep { SETUP, ACTIVITIES }
+
+data class RetrospectiveActivityEntry(
+    val id: UUID = UUID.randomUUID(),
+    val startedAt: LocalDateTime,
+    val activity: ActivityDefinition? = null,
+    val durationMinutes: String = "",
+) {
+    fun durationMinutesValue(): Long? = durationMinutes.toLongOrNull()?.takeIf { it > 0 }
+
+    fun endedAt(): LocalDateTime? = durationMinutesValue()?.let { minutes ->
+        runCatching { startedAt.plusMinutes(minutes) }.getOrNull()
+    }
+}
 
 data class RetrospectiveState(
     val date: LocalDate,
     val startTime: LocalTime,
-    val endTime: LocalTime,
-    val selectedActivity: ActivityDefinition? = null,
+    val step: RetrospectiveStep = RetrospectiveStep.SETUP,
+    val entries: List<RetrospectiveActivityEntry> = emptyList(),
     val teachingContexts: List<TeachingContext> = emptyList(),
     val selectedTeachingContext: TeachingContext? = null,
     val isLoadingContexts: Boolean = true,
@@ -20,9 +34,7 @@ data class RetrospectiveState(
     val activities: List<ActivityDefinition> = emptyList(),
     val search: String = "",
     val isLoadingActivities: Boolean = false,
-    val editorDraft: SessionEditDraft? = null,
-    val editorErrors: Set<DraftValidationError> = emptySet(),
-    val editingPeriodId: UUID? = null,
+    val isRefreshingActivities: Boolean = false,
     val isSaving: Boolean = false,
     val message: String? = null,
 )

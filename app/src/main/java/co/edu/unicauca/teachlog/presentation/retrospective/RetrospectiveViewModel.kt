@@ -7,7 +7,6 @@ import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.DraftActivityPeriod
 import co.edu.unicauca.teachlog.domain.model.LocalDateTimeResolution
 import co.edu.unicauca.teachlog.domain.model.RetrospectiveDraft
-import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
 import co.edu.unicauca.teachlog.domain.model.resolveLocalDateTime
 import co.edu.unicauca.teachlog.domain.repository.ActivityDefinitionRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
@@ -15,14 +14,14 @@ import co.edu.unicauca.teachlog.domain.repository.RetrospectiveDraftRepository
 import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
 import co.edu.unicauca.teachlog.domain.repository.TeachingContextRepository
 import java.time.Clock
-import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class RetrospectiveViewModel(
@@ -36,11 +35,12 @@ class RetrospectiveViewModel(
     private val zoneId = clock.zone
     private val now = clock.instant().atZone(zoneId)
     private val _state = MutableStateFlow(
-        RetrospectiveState(now.toLocalDate(), now.toLocalTime().minusHours(1), now.toLocalTime())
+        RetrospectiveState(now.toLocalDate(), now.toLocalTime().minusHours(1))
     )
     val state: StateFlow<RetrospectiveState> = _state
     private var teacherId: String? = null
     private var draftId = UUID.randomUUID()
+    private var activityLoadJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -76,160 +76,105 @@ class RetrospectiveViewModel(
     }
 
     fun updateDate(value: LocalDate) = _state.update { it.copy(date = value, message = null) }
-    fun updateStart(value: LocalTime) = _state.update { it.copy(startTime = value, message = null) }
-    fun updateEnd(value: LocalTime) = _state.update { it.copy(endTime = value, message = null) }
+    fun updateStart(value: LocalTime) = _state.update { state ->
+        val entries = if (state.entries.size == 1) {
+            listOf(state.entries.single().copy(startedAt = state.date.atTime(value)))
+        } else {
+            state.entries
+        }
+        state.copy(startTime = value, entries = entries, message = null)
+    }
 
     fun selectTeachingContext(value: co.edu.unicauca.teachlog.domain.model.TeachingContext) =
         _state.update {
             it.copy(
                 selectedTeachingContext = value,
-                selectedActivity = null,
                 activities = emptyList(),
                 message = null,
             )
         }
 
-    fun openSelector() {
-        if (_state.value.selectedTeachingContext == null) {
-            _state.update { it.copy(message = "Selecciona primero un contexto académico.") }
+    fun continueToActivities() {
+        val state = _state.value
+        val context = state.selectedTeachingContext
+        if (context == null) {
+            _state.update { it.copy(message = "Selecciona un contexto académico.") }
             return
         }
-        _state.update { it.copy(isSelectorOpen = true, isLoadingActivities = true) }
+        if (state.date !in context.period.startDate..context.period.endDate) {
+            _state.update { it.copy(message = "La fecha debe estar dentro del periodo ${context.period.label}.") }
+            return
+        }
+        val start = state.date.atTime(state.startTime)
+        if (resolve(start) == null) return
+        _state.update {
+            it.copy(
+                step = RetrospectiveStep.ACTIVITIES,
+                entries = listOf(RetrospectiveActivityEntry(startedAt = start)),
+                message = null,
+            )
+        }
+    }
+
+    fun backToSetup() = _state.update {
+        it.copy(step = RetrospectiveStep.SETUP, entries = emptyList(), message = null)
+    }
+
+    fun openSelector() {
+        if (_state.value.selectedTeachingContext == null) return
+        _state.update {
+            it.copy(isSelectorOpen = true, isLoadingActivities = true, search = "")
+        }
         loadActivities("")
     }
 
     fun closeSelector() = _state.update { it.copy(isSelectorOpen = false) }
+
     fun updateSearch(value: String) {
         _state.update { it.copy(search = value, isLoadingActivities = true) }
         loadActivities(value)
     }
 
-    fun selectActivity(value: ActivityDefinition) = _state.update {
-        it.copy(selectedActivity = value, isSelectorOpen = false)
-    }
-
-    fun distribute() {
-        val draft = buildDraft() ?: return
-        persist(draft) {
-            val editor = draft.toEditorDraft()
-            _state.update { it.copy(editorDraft = editor, editorErrors = editor.validateForSubmission()) }
-        }
-    }
-
-    fun saveDirect(onSaved: () -> Unit) {
-        val draft = buildDraft() ?: return
-        if (!draft.canSubmit) {
-            val editor = draft.toEditorDraft()
-            _state.update {
-                it.copy(
-                    editorDraft = editor,
-                    editorErrors = editor.validateForSubmission(),
-                    message = "Clasifica todo el tiempo antes de guardar.",
-                )
-            }
-            persist(draft)
-            return
-        }
-        persistAndSubmit(draft, onSaved)
-    }
-
-    fun assignPeriod(periodId: UUID) {
-        val selected = _state.value.selectedActivity ?: return
-        updateEditor(requireNotNull(_state.value.editorDraft).assignActivity(
-            periodId, ActivityReference(selected.id, selected.name)
-        ))
-    }
-
-    fun selectEditorPeriod(periodId: UUID) {
-        _state.update { it.copy(editingPeriodId = periodId) }
-        openSelector()
-    }
-
-    fun applySelectedToPendingPeriod(activity: ActivityDefinition) {
-        val periodId = _state.value.editingPeriodId
-        _state.update {
-            it.copy(
-                selectedActivity = activity,
-                isSelectorOpen = false,
-                editingPeriodId = null,
-                message = null,
-            )
-        }
-        if (periodId != null) assignPeriod(periodId)
-    }
-
-    fun split(periodId: UUID) {
-        val draft = _state.value.editorDraft ?: return
-        val period = draft.periods.single { it.id == periodId }
-        updateEditor(draft.splitPeriod(periodId, period.startedAt.plusSeconds(
-            Duration.between(period.startedAt, period.endedAt).seconds / 2
-        )))
-    }
-
-    fun updatePeriod(id: UUID, start: java.time.Instant, end: java.time.Instant) =
-        updateEditor(requireNotNull(_state.value.editorDraft).updatePeriod(id, start, end))
-
-    fun updateRange(start: java.time.Instant, end: java.time.Instant) =
-        updateEditor(requireNotNull(_state.value.editorDraft).updateSessionRange(start, end))
-
-    fun submitEditor(onSaved: () -> Unit) {
-        val editor = _state.value.editorDraft ?: return
-        if (editor.validateForSubmission().isNotEmpty()) return
-        val contextId = _state.value.selectedTeachingContext?.id ?: return
-        persistAndSubmit(editor.toRetrospectiveDraft(contextId, zoneId), onSaved)
-    }
-
-    fun closeEditor() = _state.update { it.copy(editorDraft = null, message = null) }
-
-    private fun loadActivities(search: String) = viewModelScope.launch {
-        val teacher = teacherId ?: return@launch
-        val contextId = _state.value.selectedTeachingContext?.id?.toString() ?: return@launch
-        runCatching {
-            activityRepository.loadPage(teacher, search, teachingContextId = contextId)
-        }
-            .onSuccess { page -> _state.update { it.copy(activities = page, isLoadingActivities = false) } }
-            .onFailure { _state.update { it.copy(isLoadingActivities = false, message = "No fue posible cargar las actividades.") } }
-    }
-
-    private fun buildDraft(): RetrospectiveDraft? {
-        val state = _state.value
-        val context = state.selectedTeachingContext ?: return null.also {
-            _state.update { it.copy(message = "Selecciona un contexto académico.") }
-        }
-        val start = resolve(state.date, state.startTime) ?: return null
-        val endDate = if (state.endTime > state.startTime) state.date else state.date.plusDays(1)
-        val end = resolve(endDate, state.endTime) ?: return null
-        if (state.date < context.period.startDate || endDate > context.period.endDate) {
-            _state.update {
-                it.copy(message = "El horario debe estar dentro del periodo ${context.period.label}.")
-            }
-            return null
-        }
-        return RetrospectiveDraft(
-            draftId, context.id, zoneId.id, start, end,
-            listOf(DraftActivityPeriod(UUID.randomUUID(), state.selectedActivity?.let {
-                ActivityReference(it.id, it.name)
-            }, start, end))
+    fun selectActivity(value: ActivityDefinition) = _state.update { state ->
+        state.copy(
+            entries = state.entries.replaceLast { it.copy(activity = value) },
+            isSelectorOpen = false,
+            message = null,
         )
     }
 
-    private fun resolve(date: LocalDate, time: LocalTime): java.time.Instant? =
-        when (val resolution = resolveLocalDateTime(date.atTime(time), zoneId)) {
-            is LocalDateTimeResolution.Unique -> resolution.instant
-            is LocalDateTimeResolution.Ambiguous -> resolution.instants.first()
-            LocalDateTimeResolution.Nonexistent -> null.also {
-                _state.update { state -> state.copy(message = "La hora seleccionada no existe en esta zona horaria.") }
-            }
-        }
-
-    private fun persist(draft: RetrospectiveDraft, onSuccess: () -> Unit = {}) {
-        val teacher = teacherId ?: return
-        viewModelScope.launch {
-            runCatching { repository.save(teacher, draft) }.onSuccess { onSuccess() }
+    fun updateDuration(value: String) = _state.update { state ->
+        if (value.all(Char::isDigit)) {
+            state.copy(
+                entries = state.entries.replaceLast { it.copy(durationMinutes = value) },
+                message = null,
+            )
+        } else {
+            state
         }
     }
 
-    private fun persistAndSubmit(draft: RetrospectiveDraft, onSaved: () -> Unit) {
+    fun addActivity() {
+        val state = _state.value
+        val end = validateCurrentEntry(state) ?: return
+        _state.update {
+            it.copy(
+                entries = it.entries + RetrospectiveActivityEntry(startedAt = end),
+                message = null,
+            )
+        }
+    }
+
+    fun removeCurrentActivity() = _state.update { state ->
+        if (state.entries.size > 1) {
+            state.copy(entries = state.entries.dropLast(1), message = null)
+        } else {
+            state
+        }
+    }
+
+    fun save(onSaved: () -> Unit) {
+        val draft = buildDraft() ?: return
         val teacher = teacherId ?: return
         viewModelScope.launch {
             _state.update { it.copy(isSaving = true, message = null) }
@@ -238,7 +183,17 @@ class RetrospectiveViewModel(
                 repository.prepareSubmission(teacher, draft.id)
             }.onSuccess {
                 eventSyncScheduler.schedulePendingSync(teacher)
-                _state.update { it.copy(isSaving = false) }
+                draftId = UUID.randomUUID()
+                _state.update {
+                    it.copy(
+                        step = RetrospectiveStep.SETUP,
+                        entries = emptyList(),
+                        selectedTeachingContext = null,
+                        activities = emptyList(),
+                        isSaving = false,
+                        message = null,
+                    )
+                }
                 onSaved()
             }.onFailure { error ->
                 _state.update {
@@ -246,19 +201,129 @@ class RetrospectiveViewModel(
                         isSaving = false,
                         message = if (error is SessionTimeOverlapException) {
                             "Conflicto: ${error.conflict.startedAt} – ${error.conflict.endedAt ?: "en curso"}."
-                        } else "No fue posible guardar el registro."
+                        } else {
+                            "No fue posible guardar el registro."
+                        },
                     )
                 }
             }
         }
     }
 
-    private fun updateEditor(draft: SessionEditDraft) = _state.update {
-        it.copy(editorDraft = draft, editorErrors = draft.validateForSubmission())
+    private fun loadActivities(search: String) {
+        activityLoadJob?.cancel()
+        activityLoadJob = viewModelScope.launch {
+            val teacher = teacherId ?: return@launch
+            val contextId = _state.value.selectedTeachingContext?.id?.toString() ?: return@launch
+            val cached = runCatching {
+                activityRepository.getCachedPage(
+                    teacherId = teacher,
+                    search = search,
+                    teachingContextId = contextId,
+                )
+            }.getOrDefault(emptyList())
+            if (isCurrentActivityQuery(contextId, search)) {
+                _state.update {
+                    it.copy(
+                        activities = cached,
+                        isLoadingActivities = cached.isEmpty(),
+                        isRefreshingActivities = true,
+                    )
+                }
+            }
+            runCatching {
+                activityRepository.loadPage(teacher, search, teachingContextId = contextId)
+            }.onSuccess { page ->
+                if (isCurrentActivityQuery(contextId, search)) {
+                    _state.update {
+                        it.copy(
+                            activities = page,
+                            isLoadingActivities = false,
+                            isRefreshingActivities = false,
+                        )
+                    }
+                }
+            }.onFailure {
+                if (isCurrentActivityQuery(contextId, search)) {
+                    _state.update {
+                        it.copy(
+                            isLoadingActivities = false,
+                            isRefreshingActivities = false,
+                            message = if (cached.isEmpty()) {
+                                "No fue posible cargar las actividades."
+                            } else {
+                                it.message
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
+
+    private fun isCurrentActivityQuery(contextId: String, search: String): Boolean =
+        _state.value.selectedTeachingContext?.id?.toString() == contextId &&
+            _state.value.search == search
+
+    private fun validateCurrentEntry(state: RetrospectiveState): LocalDateTime? {
+        val entry = state.entries.lastOrNull()
+        if (entry == null || entry.activity == null) {
+            _state.update { it.copy(message = "Selecciona una actividad.") }
+            return null
+        }
+        val end = entry.endedAt()
+        if (end == null) {
+            _state.update { it.copy(message = "Indica una duración mayor que cero.") }
+            return null
+        }
+        val context = state.selectedTeachingContext ?: return null
+        if (entry.startedAt.toLocalDate() < context.period.startDate ||
+            end.toLocalDate() > context.period.endDate
+        ) {
+            _state.update { it.copy(message = "El bloque debe estar dentro del periodo ${context.period.label}.") }
+            return null
+        }
+        if (resolve(entry.startedAt) == null || resolve(end) == null) return null
+        return end
+    }
+
+    private fun buildDraft(): RetrospectiveDraft? {
+        val state = _state.value
+        val context = state.selectedTeachingContext ?: return null
+        if (validateCurrentEntry(state) == null) return null
+        val periods = state.entries.map { entry ->
+            val activity = entry.activity ?: return null
+            val end = entry.endedAt() ?: return null
+            DraftActivityPeriod(
+                id = entry.id,
+                activity = ActivityReference(activity.id, activity.name),
+                startedAt = resolve(entry.startedAt) ?: return null,
+                endedAt = resolve(end) ?: return null,
+            )
+        }
+        return RetrospectiveDraft(
+            id = draftId,
+            teachingContextId = context.id,
+            zoneId = zoneId.id,
+            startedAt = periods.first().startedAt,
+            endedAt = periods.last().endedAt,
+            periods = periods,
+        )
+    }
+
+    private fun resolve(value: LocalDateTime): java.time.Instant? =
+        when (val resolution = resolveLocalDateTime(value, zoneId)) {
+            is LocalDateTimeResolution.Unique -> resolution.instant
+            is LocalDateTimeResolution.Ambiguous -> resolution.instants.first()
+            LocalDateTimeResolution.Nonexistent -> null.also {
+                _state.update {
+                    it.copy(message = "La hora seleccionada no existe en esta zona horaria.")
+                }
+            }
+        }
 }
 
-private fun RetrospectiveDraft.toEditorDraft() =
-    SessionEditDraft(id, startedAt, endedAt, periods, pauses = emptyList())
-private fun SessionEditDraft.toRetrospectiveDraft(teachingContextId: UUID, zoneId: ZoneId) =
-    RetrospectiveDraft(sessionId, teachingContextId, zoneId.id, startedAt, endedAt, periods)
+private fun List<RetrospectiveActivityEntry>.replaceLast(
+    transform: (RetrospectiveActivityEntry) -> RetrospectiveActivityEntry,
+): List<RetrospectiveActivityEntry> =
+    if (isEmpty()) this else dropLast(1) + transform(last())

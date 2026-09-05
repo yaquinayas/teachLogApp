@@ -1,0 +1,92 @@
+package co.edu.unicauca.teachlog.presentation.retrospective
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.util.UUID
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class RetrospectiveScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun previousActivityIsLockedAndNextStartIsFixed() {
+        val activity = ActivityDefinition(
+            id = UUID.randomUUID(),
+            code = "PLANNING",
+            name = "Planeación",
+            description = null,
+            isActive = true,
+        )
+        composeRule.setContent {
+            RetrospectiveActivities(
+                state = RetrospectiveState(
+                    date = LocalDate.parse("2026-09-05"),
+                    startTime = LocalTime.parse("08:00"),
+                    step = RetrospectiveStep.ACTIVITIES,
+                    entries = listOf(
+                        RetrospectiveActivityEntry(
+                            startedAt = LocalDateTime.parse("2026-09-05T08:00:00"),
+                            activity = activity,
+                            durationMinutes = "60",
+                        ),
+                        RetrospectiveActivityEntry(
+                            startedAt = LocalDateTime.parse("2026-09-05T09:00:00"),
+                        ),
+                    ),
+                    isLoadingContexts = false,
+                ),
+                onStartChange = {},
+                onSelectActivity = {},
+                onDurationChange = {},
+                onAdd = {},
+                onRemoveCurrent = {},
+                onSave = {},
+                onBack = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Bloqueada").assertIsDisplayed()
+        composeRule.onNodeWithText("Duración: 60 min").assertIsDisplayed()
+        composeRule.onNodeWithText("Hora inicial: 2026-09-05 09:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Seleccionar actividad").assertIsDisplayed()
+    }
+
+    @Test
+    fun cachedActivitiesRemainVisibleWhileRefreshing() {
+        val activity = ActivityDefinition(
+            id = UUID.randomUUID(),
+            code = "PLANNING",
+            name = "Planeación",
+            description = null,
+            isActive = true,
+        )
+        composeRule.setContent {
+            ActivityDialog(
+                state = RetrospectiveState(
+                    date = LocalDate.parse("2026-09-05"),
+                    startTime = LocalTime.parse("08:00"),
+                    activities = listOf(activity),
+                    isLoadingContexts = false,
+                    isRefreshingActivities = true,
+                ),
+                onDismiss = {},
+                onSearch = {},
+                onSelect = {},
+                onSuggestActivity = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Planeación").assertIsDisplayed()
+        composeRule.onNodeWithText("Actualizando actividades…").assertIsDisplayed()
+    }
+}

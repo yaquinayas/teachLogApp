@@ -218,10 +218,21 @@ Registrar actividad pasada
 
 Flujo:
 
-HOME | +–> Registrar actividad pasada | +–> Fecha +–> Hora inicio +–>
-Hora fin +–> Actividad opcional | v Validar conflictos | +– conflicto –>
-informar y corregir | +– válido –> Resumen | +–> Guardar | +–>
-Distribuir tiempo | v EDITOR TEMPORAL | v Guardar
+HOME | +–> Registrar actividad pasada | +–> Contexto + fecha | v Construir
+bloque | +–> Primera actividad: hora inicial + actividad + duración | +–>
+Agregar actividad: inicio inferido + actividad + duración | +–> Eliminar última
+actividad para corregir la anterior | v Validar conflictos | +– conflicto –>
+informar y corregir | +– válido –> Guardar
+
+Reglas del bloque retrospectivo:
+
+- La hora final de cada actividad se infiere como hora inicial más duración.
+- Al agregar una actividad, la anterior queda bloqueada.
+- La nueva actividad comienza exactamente donde finaliza la anterior.
+- Solo la última actividad es editable.
+- Para editar una actividad bloqueada se eliminan primero todas las posteriores.
+- La hora final global es la hora final de la última actividad.
+- No se permiten huecos, solapamientos ni tiempo sin clasificar.
 
 El registro retrospectivo es diferente de editar una sesión existente.
 
