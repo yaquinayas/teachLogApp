@@ -4,10 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +54,7 @@ fun MainScreen(
     onCompleteOnboarding: () -> Unit,
     onLoggedOut: () -> Unit,
 ) {
+    val profileState by profileViewModel.state.collectAsState()
     var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
     var isRetrospectiveOpen by rememberSaveable { mutableStateOf(false) }
     var isSuggestionOpen by rememberSaveable { mutableStateOf(false) }
@@ -85,10 +90,26 @@ fun MainScreen(
                         selected = selectedRoute == destination.route,
                         onClick = { selectedRoute = destination.route },
                         icon = {
-                            Icon(
-                                painter = painterResource(destination.iconRes),
-                                contentDescription = destination.label,
-                            )
+                            BadgedBox(
+                                badge = {
+                                    if (destination == MainDestination.PROFILE &&
+                                        profileState.hasSyncAttention
+                                    ) {
+                                        Badge(
+                                            containerColor = if (profileState.hasSyncError) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            }
+                                        )
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    painter = painterResource(destination.iconRes),
+                                    contentDescription = destination.label,
+                                )
+                            }
                         },
                         label = { Text(destination.label) },
                     )

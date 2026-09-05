@@ -63,6 +63,21 @@ fun ProfileContent(
                     null -> "No disponible"
                 }
             )
+            Text("Sincronización", style = MaterialTheme.typography.labelLarge)
+            Text(
+                syncStatusText(
+                    label = "Actividad docente",
+                    pendingCount = state.eventPendingCount,
+                    errorCount = state.eventErrorCount,
+                )
+            )
+            Text(
+                syncStatusText(
+                    label = "Health Connect",
+                    pendingCount = state.healthPendingCount,
+                    errorCount = state.healthBlockedCount,
+                )
+            )
             Text("Datos de salud", style = MaterialTheme.typography.labelLarge)
             OutlinedButton(
                 onClick = onOpenHealthConnect,
@@ -93,4 +108,16 @@ fun ProfileContent(
             },
         )
     }
+}
+
+private fun syncStatusText(label: String, pendingCount: Int, errorCount: Int): String {
+    val details = buildList {
+        if (pendingCount > 0) {
+            add(if (pendingCount == 1) "1 pendiente de sincronizar" else "$pendingCount pendientes de sincronizar")
+        }
+        if (errorCount > 0) {
+            add(if (errorCount == 1) "1 requiere revisión" else "$errorCount requieren revisión")
+        }
+    }
+    return if (details.isEmpty()) "$label: sin pendientes" else "$label: ${details.joinToString(" · ")}"
 }

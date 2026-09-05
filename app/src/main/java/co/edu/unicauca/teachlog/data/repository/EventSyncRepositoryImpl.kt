@@ -7,7 +7,10 @@ import co.edu.unicauca.teachlog.data.remote.api.TrackingEventsApi
 import co.edu.unicauca.teachlog.data.remote.dto.EventBatchRequestDto
 import co.edu.unicauca.teachlog.data.local.entity.ActivitySegmentEntity
 import co.edu.unicauca.teachlog.domain.repository.EventSyncRepository
+import co.edu.unicauca.teachlog.domain.repository.EventSyncLocalStatus
 import co.edu.unicauca.teachlog.domain.repository.EventSyncResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import retrofit2.HttpException
 
 class EventSyncRepositoryImpl(
@@ -15,6 +18,14 @@ class EventSyncRepositoryImpl(
     private val api: TrackingEventsApi,
     private val mapper: PendingEventNetworkMapper = PendingEventNetworkMapper(),
 ) : EventSyncRepository {
+    override fun observeLocalStatus(teacherId: String): Flow<EventSyncLocalStatus> =
+        database.pendingEventDao().observeByTeacher(teacherId).map { events ->
+            EventSyncLocalStatus(
+                pendingCount = events.count { it.syncState == "PENDING" },
+                errorCount = events.count { it.syncState == "ERROR" },
+            )
+        }
+
     override suspend fun syncNextBatch(teacherId: String): EventSyncResult {
         val first = database.pendingEventDao().getFirstPending(teacherId)
             ?: return EventSyncResult(0, 0, 0, 0)

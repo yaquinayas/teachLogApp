@@ -11,6 +11,7 @@ data class HistoryState(
     val sessions: List<ActivitySession> = emptyList(),
     val syncStates: Map<UUID, SessionSyncState?> = emptyMap(),
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
     val hasMore: Boolean = false,
     val message: String? = null,

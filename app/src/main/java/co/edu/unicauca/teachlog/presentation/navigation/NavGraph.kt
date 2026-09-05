@@ -220,6 +220,11 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     tokenProvider = tokenStore::getTokenOnce,
                     clearCredentials = tokenStore::clearToken,
                     onboardingStatusProvider = getOnboardingStatus::invoke,
+                    eventSyncRepository = EventSyncRepositoryImpl(
+                        database = database,
+                        api = ServiceFactory.provideTrackingEventsApi(),
+                    ),
+                    healthSyncStatusRepository = HealthSyncStatusRepositoryImpl(database),
                     eventSyncScheduler = WorkManagerEventSyncScheduler(context),
                     healthSyncScheduler = WorkManagerHealthSyncScheduler(context),
                 )

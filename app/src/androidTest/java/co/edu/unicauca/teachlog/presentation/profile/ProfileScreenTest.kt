@@ -22,6 +22,8 @@ class ProfileScreenTest {
                     email = "docente@unicauca.edu.co",
                     onboardingStatus = OnboardingStatus.COMPLETED,
                     isLoading = false,
+                    eventPendingCount = 2,
+                    healthBlockedCount = 1,
                 ),
                 onLogout = {},
             )
@@ -31,6 +33,8 @@ class ProfileScreenTest {
         composeRule.onNodeWithText("docente@unicauca.edu.co").assertIsDisplayed()
         composeRule.onNodeWithText("Encuesta inicial").assertIsDisplayed()
         composeRule.onNodeWithText("Completada").assertIsDisplayed()
+        composeRule.onNodeWithText("Actividad docente: 2 pendientes de sincronizar").assertIsDisplayed()
+        composeRule.onNodeWithText("Health Connect: 1 requiere revisión").assertIsDisplayed()
         composeRule.onNodeWithText("Cerrar sesión").assertIsDisplayed()
     }
 }

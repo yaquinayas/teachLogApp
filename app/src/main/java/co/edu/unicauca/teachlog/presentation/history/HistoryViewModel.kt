@@ -29,6 +29,7 @@ class HistoryViewModel(
     private val _state = MutableStateFlow(HistoryState())
     val state: StateFlow<HistoryState> = _state
     private var localHistoryJob: Job? = null
+    private var refreshJob: Job? = null
 
     fun onVisible() {
         observeLocalHistory()
@@ -243,39 +244,54 @@ class HistoryViewModel(
             }
     }
 
-    private fun load(reset: Boolean) = viewModelScope.launch {
-        val teacherId = teacherIdProvider()
-        if (teacherId == null) {
-            _state.update { it.copy(isLoading = false, message = "No fue posible identificar al usuario.") }
-            return@launch
-        }
-        _state.update {
-            if (reset) it.copy(isLoading = true, message = null)
-            else it.copy(isLoadingMore = true, message = null)
-        }
-        val offset = if (reset) 0 else _state.value.sessions.size
-        runCatching { repository.loadPage(teacherId, offset) }
-            .onSuccess { page ->
+    private fun load(reset: Boolean) {
+        if (reset && refreshJob?.isActive == true) return
+        val job = viewModelScope.launch {
+            val teacherId = teacherIdProvider()
+            if (teacherId == null) {
                 _state.update {
-                    val sessions = if (reset) page.sessions else
-                        (it.sessions + page.sessions).distinctBy { session -> session.id }
                     it.copy(
-                        sessions = sessions,
-                        syncStates = if (reset) page.syncStates else it.syncStates + page.syncStates,
                         isLoading = false,
-                        isLoadingMore = false,
-                        hasMore = page.hasMore,
+                        isRefreshing = false,
+                        message = "No fue posible identificar al usuario.",
                     )
                 }
+                return@launch
             }
-            .onFailure {
-                _state.update { state ->
-                    state.copy(
-                        isLoading = false,
-                        isLoadingMore = false,
-                        message = "No fue posible cargar el historial.",
-                    )
+            _state.update {
+                when {
+                    !reset -> it.copy(isLoadingMore = true, message = null)
+                    it.sessions.isEmpty() -> it.copy(isLoading = true, message = null)
+                    else -> it.copy(isRefreshing = true, message = null)
                 }
             }
+            val offset = if (reset) 0 else _state.value.sessions.size
+            runCatching { repository.loadPage(teacherId, offset) }
+                .onSuccess { page ->
+                    _state.update {
+                        val sessions = if (reset) page.sessions else
+                            (it.sessions + page.sessions).distinctBy { session -> session.id }
+                        it.copy(
+                            sessions = sessions,
+                            syncStates = if (reset) page.syncStates else it.syncStates + page.syncStates,
+                            isLoading = false,
+                            isRefreshing = false,
+                            isLoadingMore = false,
+                            hasMore = page.hasMore,
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            isRefreshing = false,
+                            isLoadingMore = false,
+                            message = "No fue posible cargar el historial.",
+                        )
+                    }
+                }
+        }
+        if (reset) refreshJob = job
     }
 }

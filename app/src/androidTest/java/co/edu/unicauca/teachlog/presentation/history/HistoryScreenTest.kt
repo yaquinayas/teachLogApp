@@ -30,6 +30,7 @@ class HistoryScreenTest {
                     sessions = listOf(session),
                     syncStates = mapOf(session.id to SessionSyncState.PENDING),
                     isLoading = false,
+                    isRefreshing = true,
                     hasMore = true,
                 ),
                 onRetry = {},
