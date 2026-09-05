@@ -58,8 +58,38 @@ class RetrospectiveScreenTest {
 
         composeRule.onNodeWithText("Bloqueada").assertIsDisplayed()
         composeRule.onNodeWithText("Duración: 60 min").assertIsDisplayed()
-        composeRule.onNodeWithText("Hora inicial: 2026-09-05 09:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Hora inicial: 2026-09-05 09:00 AM").assertIsDisplayed()
         composeRule.onNodeWithText("Seleccionar actividad").assertIsDisplayed()
+    }
+
+    @Test
+    fun initialTimeButtonOpensTwelveHourClock() {
+        composeRule.setContent {
+            RetrospectiveActivities(
+                state = RetrospectiveState(
+                    date = LocalDate.parse("2026-09-05"),
+                    startTime = LocalTime.parse("13:30"),
+                    step = RetrospectiveStep.ACTIVITIES,
+                    entries = listOf(
+                        RetrospectiveActivityEntry(
+                            startedAt = LocalDateTime.parse("2026-09-05T13:30:00"),
+                        )
+                    ),
+                    isLoadingContexts = false,
+                ),
+                onStartChange = {},
+                onSelectActivity = {},
+                onDurationChange = {},
+                onAdd = {},
+                onRemoveCurrent = {},
+                onSave = {},
+                onBack = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Hora inicial: 01:30 PM").performClick()
+        composeRule.onNodeWithText("Seleccionar hora inicial").assertIsDisplayed()
+        composeRule.onNodeWithText("Aceptar").assertIsDisplayed()
     }
 
     @Test

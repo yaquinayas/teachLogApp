@@ -24,7 +24,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +43,7 @@ import java.time.LocalTime
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun RetrospectiveScreen(
@@ -250,6 +253,7 @@ internal fun RetrospectiveActivities(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ActivityEntryCard(
     index: Int,
@@ -270,18 +274,23 @@ private fun ActivityEntryCard(
                 if (!isCurrent) Text("Bloqueada", style = MaterialTheme.typography.labelMedium)
             }
             if (canEditStart) {
-                var startText by remember(entry.startedAt) {
-                    mutableStateOf(entry.startedAt.toLocalTime().format(TIME_FORMAT))
-                }
-                OutlinedTextField(
-                    value = startText,
-                    onValueChange = { value ->
-                        startText = value
-                        parseTime(value)?.let(onStartChange)
-                    },
-                    label = { Text("Hora inicial (HH:mm)") },
+                var showTimePicker by remember { mutableStateOf(false) }
+                OutlinedButton(
+                    onClick = { showTimePicker = true },
                     modifier = Modifier.fillMaxWidth(),
-                )
+                ) {
+                    Text("Hora inicial: ${entry.startedAt.toLocalTime().format(TIME_12_FORMAT)}")
+                }
+                if (showTimePicker) {
+                    ClockTimeDialog(
+                        initialTime = entry.startedAt.toLocalTime(),
+                        onDismiss = { showTimePicker = false },
+                        onConfirm = { time ->
+                            showTimePicker = false
+                            onStartChange(time)
+                        },
+                    )
+                }
             } else {
                 Text("Hora inicial: ${formatDateTime(entry.startedAt)}")
             }
@@ -303,6 +312,31 @@ private fun ActivityEntryCard(
             entry.endedAt()?.let { Text("Hora final: ${formatDateTime(it)}") }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ClockTimeDialog(
+    initialTime: LocalTime,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalTime) -> Unit,
+) {
+    val pickerState = rememberTimePickerState(
+        initialHour = initialTime.hour,
+        initialMinute = initialTime.minute,
+        is24Hour = false,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Seleccionar hora inicial") },
+        text = { TimePicker(state = pickerState) },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(LocalTime.of(pickerState.hour, pickerState.minute)) },
+            ) { Text("Aceptar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }
 
 @Composable
@@ -352,9 +386,6 @@ internal fun ActivityDialog(
     )
 }
 
-private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
-private val DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-private fun parseTime(value: String): LocalTime? = runCatching {
-    LocalTime.parse(value, TIME_FORMAT)
-}.getOrNull()
+private val TIME_12_FORMAT = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
+private val DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd hh:mm a", Locale.US)
 private fun formatDateTime(value: LocalDateTime): String = value.format(DATE_TIME_FORMAT)

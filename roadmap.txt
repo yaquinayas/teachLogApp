@@ -492,6 +492,8 @@ Trabajo:
 10. ✅ Aplicar a contextos y actividades una vigencia local de cinco minutos,
     reutilizar peticiones equivalentes en curso y usar debounce de 300 ms en
     búsquedas. La fecha del registro se selecciona mediante calendario Material 3.
+11. ✅ Seleccionar la hora inicial mediante reloj Material 3 en formato de doce
+    horas con AM/PM y presentar en ese formato las horas del bloque retrospectivo.
 
 Dependencias:
 - GET /activity-sessions con started_from/started_to para apoyar la consulta de
