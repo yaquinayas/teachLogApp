@@ -136,7 +136,7 @@ fun RetrospectiveSetup(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Text("Registrar actividad pasada", style = MaterialTheme.typography.headlineSmall) }
-        item { Text("1. Contexto", style = MaterialTheme.typography.titleMedium) }
+        item { Text("1.Selecciona contexto", style = MaterialTheme.typography.titleMedium) }
         if (state.isRefreshingContexts) {
             item {
                 Row(
@@ -183,7 +183,7 @@ fun RetrospectiveSetup(
                     ),
                 ) {
                     val prefix = if (isSelected) {
-                        "Seleccionado: "
+                        " > "
                     } else {
                         ""
                     }
@@ -191,12 +191,12 @@ fun RetrospectiveSetup(
                 }
             }
         }
-        item { Text("Fecha", style = MaterialTheme.typography.titleMedium) }
+        item { Text("Selecciona fecha", style = MaterialTheme.typography.titleMedium) }
         item {
             OutlinedButton(
                 onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Fecha: ${state.date}") }
+            ) { Text("${state.date}") }
         }
         item {
             Button(
