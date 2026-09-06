@@ -268,34 +268,28 @@ class HomeViewModel(
         }
     }
 
-    fun completeSession() = applyToActiveSession { teacher, sessionId, now ->
-        val completed = sessionRepository.completeSession(teacher, sessionId, now)
-        _state.update { it.copy(completedSession = completed) }
-        runCatching { eventSyncRepository.syncNextBatch(teacher) }
-            .onSuccess { result ->
+    fun completeSession(onCompleted: () -> Unit = {}) {
+        val teacher = teacherId ?: return
+        val session = _state.value.activeSession ?: return
+        if (_state.value.isApplyingSessionAction) return
+        viewModelScope.launch {
+            _state.update { it.copy(isApplyingSessionAction = true, message = null) }
+            runCatching {
+                sessionRepository.completeSession(teacher, session.id, clock.instant())
+            }.onSuccess {
+                eventSyncScheduler.schedulePendingSync(teacher)
                 _state.update {
                     it.copy(
-                        syncDisplayState = when {
-                            result.errorCount > 0 -> SyncDisplayState.ERROR
-                            result.pendingCount > 0 -> SyncDisplayState.PENDING
-                            else -> SyncDisplayState.SYNCED
-                        }
-                    )
-                }
-            }
-            .onFailure {
-                _state.update {
-                    it.copy(
+                        completedSession = null,
+                        isApplyingSessionAction = false,
                         syncDisplayState = SyncDisplayState.PENDING,
-                        message = "Sin conexión. El registro se guardará en este dispositivo.",
                     )
                 }
+                onCompleted()
+            }.onFailure {
+                showActionError("No fue posible finalizar la sesión.")
             }
-        completed
-    }
-
-    fun closeSummary() {
-        _state.update { it.copy(completedSession = null, message = null) }
+        }
     }
 
     fun openEditor() {

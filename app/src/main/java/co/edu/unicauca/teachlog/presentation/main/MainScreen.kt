@@ -170,6 +170,10 @@ fun MainScreen(
                     onRegisterPastActivity = { isRetrospectiveOpen = true },
                     onCompleteOnboarding = onCompleteOnboarding,
                     onSuggestActivity = { isSuggestionOpen = true },
+                    onSessionSaved = {
+                        routeHistory = listOf(Routes.HOME)
+                        confirmationMessage = "Sesión guardada"
+                    },
                 )
             }
         }

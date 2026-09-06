@@ -53,10 +53,12 @@ fun HomeScreen(
     onRegisterPastActivity: () -> Unit = {},
     onCompleteOnboarding: () -> Unit = {},
     onSuggestActivity: () -> Unit = {},
+    onSessionSaved: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     var showRecoveryEndDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var showFinishConfirmation by remember { mutableStateOf(false) }
 
     if (state.isEditorOpen && state.editDraft != null) {
         SessionEditorScreen(
@@ -95,38 +97,6 @@ fun HomeScreen(
     ) {
         when {
             state.isInitializing -> CircularProgressIndicator()
-            state.completedSession != null -> {
-                val session = requireNotNull(state.completedSession)
-                val classification = session.classification()
-                Text("Resumen de la sesión", style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(16.dp))
-                Text("Inicio: ${formatTime(session.startedAt)}")
-                Text("Fin: ${session.endedAt?.let(::formatTime).orEmpty()}")
-                Text("Duración: ${formatDuration(activeDurationSeconds(session, session.endedAt ?: session.startedAt))}")
-                Text("Tiempo activo: ${formatDuration(classification.activeDuration.seconds)}")
-                Text(
-                    "Tiempo sin clasificar: " +
-                        formatDuration(
-                            classification.unclassifiedIntervals.sumOf { it.duration.seconds }
-                        )
-                )
-                Spacer(Modifier.height(12.dp))
-                session.segments.forEach { segment ->
-                    Text("${segment.activity.name ?: "Actividad"}: ${formatDuration(activeDurationSeconds(session.copy(segments = listOf(segment)), session.endedAt ?: segment.startedAt))}")
-                }
-                Spacer(Modifier.height(20.dp))
-                OutlinedButton(
-                    onClick = viewModel::openEditor,
-                    enabled = !state.isSavingEditor,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Ajustar distribución")
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = viewModel::closeSummary, modifier = Modifier.fillMaxWidth()) {
-                    Text("Guardar sesión")
-                }
-            }
             state.activeSession != null && state.isRecoveryRequired -> {
                 val session = requireNotNull(state.activeSession)
                 Text("Sesión pendiente de revisar", style = MaterialTheme.typography.headlineSmall)
@@ -193,7 +163,7 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
-                    onClick = viewModel::completeSession,
+                    onClick = { showFinishConfirmation = true },
                     enabled = !state.isApplyingSessionAction,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Finalizar") }
@@ -270,6 +240,27 @@ fun HomeScreen(
             onSuggestActivity = {
                 viewModel.closeActivitySelector()
                 onSuggestActivity()
+            },
+        )
+    }
+
+    if (showFinishConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showFinishConfirmation = false },
+            title = { Text("Finalizar sesión") },
+            text = { Text("¿Deseas finalizar y guardar esta sesión?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showFinishConfirmation = false
+                        viewModel.completeSession(onSessionSaved)
+                    },
+                ) { Text("Finalizar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFinishConfirmation = false }) {
+                    Text("Cancelar")
+                }
             },
         )
     }
