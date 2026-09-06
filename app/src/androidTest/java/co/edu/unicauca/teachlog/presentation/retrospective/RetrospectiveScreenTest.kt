@@ -1,6 +1,7 @@
 package co.edu.unicauca.teachlog.presentation.retrospective
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -8,6 +9,10 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.espresso.Espresso.pressBack
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
+import co.edu.unicauca.teachlog.domain.model.AcademicGroup
+import co.edu.unicauca.teachlog.domain.model.AcademicPeriod
+import co.edu.unicauca.teachlog.domain.model.Course
+import co.edu.unicauca.teachlog.domain.model.TeachingContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -151,6 +156,30 @@ class RetrospectiveScreenTest {
     }
 
     @Test
+    fun selectedContextHasExplicitSelectedState() {
+        val context = teachingContext()
+        composeRule.setContent {
+            RetrospectiveSetup(
+                state = RetrospectiveState(
+                    date = LocalDate.parse("2026-09-05"),
+                    startTime = LocalTime.parse("08:00"),
+                    teachingContexts = listOf(context),
+                    selectedTeachingContext = context,
+                    isLoadingContexts = false,
+                ),
+                onSelectContext = {},
+                onDateChange = {},
+                onContinue = {},
+                onClose = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Seleccionado: Cálculo · Grupo A · 2026-2")
+            .assertIsDisplayed()
+            .assertIsSelected()
+    }
+
+    @Test
     fun retrospectiveDiscardActionIsAvailable() {
         composeRule.setContent {
             RetrospectiveSetup(
@@ -200,4 +229,17 @@ class RetrospectiveScreenTest {
 
         composeRule.runOnIdle { check(wentBack.get()) }
     }
+
+    private fun teachingContext() = TeachingContext(
+        id = UUID.randomUUID(),
+        period = AcademicPeriod(
+            id = UUID.randomUUID(),
+            code = "2026-2",
+            label = "2026-2",
+            startDate = LocalDate.parse("2026-07-01"),
+            endDate = LocalDate.parse("2026-12-31"),
+        ),
+        course = Course(UUID.randomUUID(), "CALC", "Cálculo"),
+        group = AcademicGroup(UUID.randomUUID(), "A", "Grupo A"),
+    )
 }
