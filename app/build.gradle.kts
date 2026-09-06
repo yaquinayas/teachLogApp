@@ -17,14 +17,19 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        val wearableBaseUrl = providers.gradleProperty("WEARABLE_BASE_URL")
-            .orElse("http://127.0.0.1:8084/")
-            .get()
-        buildConfigField("String", "WEARABLE_BASE_URL", "\"$wearableBaseUrl\"")
+        // Selecciona un único host local comentando una línea y descomentando la otra.
+        //val selectedLocalServicesHost = "10.0.2.2" // Emulador Android
+         val selectedLocalServicesHost = "192.168.80.210" // Dispositivo físico en la red local
+
         val localServicesHost = providers.gradleProperty("LOCAL_SERVICES_HOST")
-            .orElse("127.0.0.1")
+            .orElse(selectedLocalServicesHost)
             .get()
         buildConfigField("String", "LOCAL_SERVICES_HOST", "\"$localServicesHost\"")
+
+        val wearableBaseUrl = providers.gradleProperty("WEARABLE_BASE_URL")
+            .orElse("http://$localServicesHost:8084/")
+            .get()
+        buildConfigField("String", "WEARABLE_BASE_URL", "\"$wearableBaseUrl\"")
     }
 
     buildTypes {
