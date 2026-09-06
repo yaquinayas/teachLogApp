@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
@@ -123,6 +124,65 @@ class SessionEditorScreenTest {
         composeRule.onNodeWithText("Duración (minutos)").performClick().assertIsDisplayed()
         composeRule.onNodeWithText("Agregar actividad").assertExists()
         composeRule.onNodeWithText("Confirmar distribución").assertIsNotEnabled()
+        composeRule.onNodeWithText("Cancelar").assertExists()
+    }
+
+    @Test
+    fun addedDistributionActivityUsesTrashIconInsideCard() {
+        val draft = draft(ActivityReference(UUID.randomUUID(), "Planeación"))
+        val distribution = PeriodDistributionState.from(draft.periods.single())
+            .updateLastDuration(60)
+            .addActivity()
+        var removeRequested = false
+        composeRule.setContent {
+            MaterialTheme {
+                SessionEditorScreen(
+                    draft = draft,
+                    errors = emptySet(),
+                    isSaving = false,
+                    onSelectActivity = {},
+                    onSplit = {},
+                    onUpdatePeriod = { _, _, _ -> },
+                    onUpdateSessionRange = { _, _ -> },
+                    onSave = {},
+                    onClose = {},
+                    mode = SessionEditorMode.FIXED_DISTRIBUTION,
+                    periodDistribution = distribution,
+                    onRemoveDistributionActivity = { removeRequested = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Eliminar actividad actual")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.runOnIdle { check(removeRequested) }
+        composeRule.onNodeWithText("Eliminar última actividad").assertDoesNotExist()
+    }
+
+    @Test
+    fun discardChangesRequiresConfirmation() {
+        composeRule.setContent {
+            MaterialTheme {
+                SessionEditorScreen(
+                    draft = draft(ActivityReference(UUID.randomUUID(), "Planeación")),
+                    errors = emptySet(),
+                    isSaving = false,
+                    onSelectActivity = {},
+                    onSplit = {},
+                    onUpdatePeriod = { _, _, _ -> },
+                    onUpdateSessionRange = { _, _ -> },
+                    onSave = {},
+                    onClose = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Descartar cambios").performClick()
+
+        composeRule.onNodeWithText("Se perderán los cambios realizados. La sesión original se conservará.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Descartar").assertExists()
         composeRule.onNodeWithText("Cancelar").assertExists()
     }
 

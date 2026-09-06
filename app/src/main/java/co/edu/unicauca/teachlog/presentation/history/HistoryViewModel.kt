@@ -89,6 +89,32 @@ class HistoryViewModel(
         persistDraft(close = true)
     }
 
+    fun discardEditorChanges() {
+        val draft = _state.value.editorDraft ?: return
+        viewModelScope.launch {
+            val teacher = teacherIdProvider() ?: return@launch
+            _state.update { it.copy(isSavingEditor = true, message = null) }
+            runCatching { editRepository.discardDraft(teacher, draft.sessionId) }
+                .onSuccess {
+                    _state.update {
+                        it.copy(
+                            editorDraft = null,
+                            editorErrors = emptySet(),
+                            periodDistribution = null,
+                            isSelectorOpen = false,
+                            editingPeriodId = null,
+                            isSavingEditor = false,
+                        )
+                    }
+                }
+                .onFailure {
+                    _state.update {
+                        it.copy(isSavingEditor = false, message = "No fue posible descartar los cambios.")
+                    }
+                }
+        }
+    }
+
     fun selectPeriodActivity(periodId: UUID) {
         _state.update {
             it.copy(editingPeriodId = periodId, isSelectorOpen = true, search = "", message = null)

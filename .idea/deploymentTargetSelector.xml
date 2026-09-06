@@ -4,7 +4,7 @@
     <selectionStates>
       <SelectionState runConfigName="TeachLog">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-08-27T22:24:42.470886Z">
+        <DropdownSelection timestamp="2026-09-06T03:36:20.965874Z">
           <Target type="DEFAULT_BOOT">
             <handle>
               <DeviceId pluginId="PhysicalDevice" identifier="serial=xwfmqcovae85gefe" />

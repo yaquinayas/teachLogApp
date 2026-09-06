@@ -197,6 +197,39 @@ class RetrospectiveViewModel(
         }
     }
 
+    fun discard(onDiscarded: () -> Unit) {
+        val teacher = teacherId ?: return
+        val discardedDraftId = draftId
+        viewModelScope.launch {
+            _state.update { it.copy(isSaving = true, message = null) }
+            runCatching { repository.discard(teacher, discardedDraftId) }
+                .onSuccess {
+                    draftId = UUID.randomUUID()
+                    val now = clock.instant().atZone(zoneId)
+                    _state.update {
+                        it.copy(
+                            date = now.toLocalDate(),
+                            startTime = now.toLocalTime().minusHours(1),
+                            step = RetrospectiveStep.SETUP,
+                            entries = emptyList(),
+                            selectedTeachingContext = null,
+                            activities = emptyList(),
+                            search = "",
+                            isSelectorOpen = false,
+                            isSaving = false,
+                            message = null,
+                        )
+                    }
+                    onDiscarded()
+                }
+                .onFailure {
+                    _state.update {
+                        it.copy(isSaving = false, message = "No fue posible descartar el registro.")
+                    }
+                }
+        }
+    }
+
     fun save(onSaved: () -> Unit) {
         val draft = buildDraft() ?: return
         val teacher = teacherId ?: return

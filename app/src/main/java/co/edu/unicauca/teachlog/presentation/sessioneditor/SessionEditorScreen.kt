@@ -16,6 +16,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -31,9 +33,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
+import co.edu.unicauca.teachlog.R
 import co.edu.unicauca.teachlog.domain.model.DraftActivityPeriod
 import co.edu.unicauca.teachlog.domain.model.DraftValidationError
 import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
@@ -58,6 +62,7 @@ fun SessionEditorScreen(
     onUpdateSessionRange: (Instant, Instant) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
+    onDiscard: () -> Unit = {},
     mode: SessionEditorMode = SessionEditorMode.FLEXIBLE,
     periodDistribution: PeriodDistributionState? = null,
     onOpenDistribution: (UUID) -> Unit = {},
@@ -68,6 +73,7 @@ fun SessionEditorScreen(
     onSelectDistributionActivity: () -> Unit = {},
     onConfirmDistribution: () -> Unit = {},
 ) {
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
     BackHandler {
         if (!isSaving) onClose()
     }
@@ -154,6 +160,13 @@ fun SessionEditorScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Volver al resumen") }
         }
+        item {
+            TextButton(
+                onClick = { showDiscardConfirmation = true },
+                enabled = !isSaving,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Descartar cambios") }
+        }
     }
 
     timeEditTarget?.let { target ->
@@ -189,6 +202,24 @@ fun SessionEditorScreen(
             onRemoveLast = onRemoveDistributionActivity,
             onSelectActivity = onSelectDistributionActivity,
             onConfirm = onConfirmDistribution,
+        )
+    }
+    if (showDiscardConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text("Descartar cambios") },
+            text = { Text("Se perderán los cambios realizados. La sesión original se conservará.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardConfirmation = false
+                        onDiscard()
+                    },
+                ) { Text("Descartar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirmation = false }) { Text("Cancelar") }
+            },
         )
     }
 }
@@ -253,6 +284,8 @@ private fun PeriodDistributionSheet(
                 DistributionEntryCard(
                     entry = entry,
                     isLast = isLast,
+                    canRemove = isLast && !entry.isOriginal && state.entries.size > 1,
+                    onRemove = onRemoveLast,
                     onUpdateDuration = onUpdateDuration,
                     onSelectActivity = onSelectActivity,
                 )
@@ -261,13 +294,6 @@ private fun PeriodDistributionSheet(
                 item {
                     Button(onClick = onAddActivity, modifier = Modifier.fillMaxWidth()) {
                         Text("Agregar actividad")
-                    }
-                }
-            }
-            if (state.entries.size > 1) {
-                item {
-                    TextButton(onClick = onRemoveLast, modifier = Modifier.fillMaxWidth()) {
-                        Text("Eliminar última actividad")
                     }
                 }
             }
@@ -294,6 +320,8 @@ private fun PeriodDistributionSheet(
 private fun DistributionEntryCard(
     entry: PeriodDistributionEntry,
     isLast: Boolean,
+    canRemove: Boolean,
+    onRemove: () -> Unit,
     onUpdateDuration: (Long) -> Unit,
     onSelectActivity: () -> Unit,
 ) {
@@ -304,7 +332,16 @@ private fun DistributionEntryCard(
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(entry.activity?.name ?: "Actividad sin seleccionar")
-                if (!isLast) Text("Bloqueada", style = MaterialTheme.typography.labelMedium)
+                when {
+                    canRemove -> IconButton(onClick = onRemove) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_delete),
+                            contentDescription = "Eliminar actividad actual",
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    !isLast -> Text("Bloqueada", style = MaterialTheme.typography.labelMedium)
+                }
             }
             Text("Inicio fijo: ${formatEditorTime(entry.startedAt)}")
             Text("Fin: ${formatEditorTime(entry.endedAt)}")

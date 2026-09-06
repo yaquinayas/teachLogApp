@@ -64,6 +64,14 @@ class SessionEditDraftRepositoryImpl(
                 ?.toDomain(session)
         }
 
+    override suspend fun discardDraft(teacherId: String, sessionId: UUID) = database.withTransaction {
+        val stored = database.sessionEditDraftDao().getDraft(sessionId.toString())
+            ?: return@withTransaction
+        require(stored.draft.teacherId == teacherId) { "Draft belongs to another teacher" }
+        require(stored.draft.status == STATUS_DRAFT) { "Prepared draft cannot be discarded" }
+        database.sessionEditDraftDao().deleteDraft(sessionId.toString())
+    }
+
     override suspend fun prepareSubmission(
         teacherId: String,
         sessionId: UUID,

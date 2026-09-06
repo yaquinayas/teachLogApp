@@ -103,6 +103,20 @@ class SessionEditDraftRepositoryImplTest {
     }
 
     @Test
+    fun discardDeletesDraftAndPreservesCompletedSession() = runBlocking {
+        val session = completedSession()
+        markLifecycleEventsSynced()
+        val repository = SessionEditDraftRepositoryImpl(database, clock)
+        repository.saveDraft(TEACHER_ID, SessionEditDraft.from(session))
+
+        repository.discardDraft(TEACHER_ID, session.id)
+
+        assertNull(repository.getDraft(TEACHER_ID, session.id))
+        assertNotNull(database.sessionDao().getSession(session.id.toString()))
+        assertTrue(database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).isEmpty())
+    }
+
+    @Test
     fun completeAcceptanceAppliesDraftAndDeletesIt() = runBlocking {
         val session = completedSession()
         markLifecycleEventsSynced()

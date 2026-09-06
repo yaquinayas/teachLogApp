@@ -69,6 +69,7 @@ fun HomeScreen(
             onUpdateSessionRange = viewModel::updateSessionTime,
             onSave = viewModel::submitEditor,
             onClose = viewModel::closeEditor,
+            onDiscard = viewModel::discardEditorChanges,
         )
         if (state.isSelectorOpen) {
             ActivitySelectorSheet(

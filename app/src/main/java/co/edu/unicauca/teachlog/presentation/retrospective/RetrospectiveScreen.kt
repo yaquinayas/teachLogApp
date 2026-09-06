@@ -20,6 +20,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -45,6 +48,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import co.edu.unicauca.teachlog.R
 
 @Composable
 fun RetrospectiveScreen(
@@ -54,6 +58,7 @@ fun RetrospectiveScreen(
     onSuggestActivity: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
     when (state.step) {
         RetrospectiveStep.SETUP -> RetrospectiveSetup(
             state = state,
@@ -61,6 +66,7 @@ fun RetrospectiveScreen(
             onDateChange = viewModel::updateDate,
             onContinue = viewModel::continueToActivities,
             onClose = onClose,
+            onDiscard = { showDiscardConfirmation = true },
         )
         RetrospectiveStep.ACTIVITIES -> RetrospectiveActivities(
             state = state,
@@ -71,6 +77,7 @@ fun RetrospectiveScreen(
             onRemoveCurrent = viewModel::removeCurrentActivity,
             onSave = { viewModel.save(onSaved) },
             onBack = viewModel::backToSetup,
+            onDiscard = { showDiscardConfirmation = true },
         )
     }
 
@@ -86,6 +93,24 @@ fun RetrospectiveScreen(
             },
         )
     }
+    if (showDiscardConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirmation = false },
+            title = { Text("Descartar registro") },
+            text = { Text("Se perderán los datos ingresados en este registro pasado.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardConfirmation = false
+                        viewModel.discard(onClose)
+                    },
+                ) { Text("Descartar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirmation = false }) { Text("Cancelar") }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,6 +121,7 @@ fun RetrospectiveSetup(
     onDateChange: (LocalDate) -> Unit,
     onContinue: () -> Unit,
     onClose: () -> Unit,
+    onDiscard: () -> Unit = {},
 ) {
     BackHandler(onBack = onClose)
     var showDatePicker by remember { mutableStateOf(false) }
@@ -150,6 +176,7 @@ fun RetrospectiveSetup(
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Continuar") }
         }
+        item { TextButton(onClick = onDiscard, modifier = Modifier.fillMaxWidth()) { Text("Descartar") } }
         item { TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") } }
         state.message?.let { message ->
             item { Text(message, color = MaterialTheme.colorScheme.error) }
@@ -206,6 +233,7 @@ internal fun RetrospectiveActivities(
     onRemoveCurrent: () -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
+    onDiscard: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     LazyColumn(
@@ -224,6 +252,8 @@ internal fun RetrospectiveActivities(
                 onStartChange = onStartChange,
                 onSelectActivity = onSelectActivity,
                 onDurationChange = onDurationChange,
+                canRemove = isCurrent && state.entries.size > 1,
+                onRemove = onRemoveCurrent,
             )
         }
         state.entries.lastOrNull()?.endedAt()?.let { end ->
@@ -232,13 +262,6 @@ internal fun RetrospectiveActivities(
         item {
             OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
                 Text("Agregar otra actividad")
-            }
-        }
-        if (state.entries.size > 1) {
-            item {
-                TextButton(onClick = onRemoveCurrent, modifier = Modifier.fillMaxWidth()) {
-                    Text("Eliminar actividad actual")
-                }
             }
         }
         item {
@@ -250,6 +273,7 @@ internal fun RetrospectiveActivities(
                 if (state.isSaving) CircularProgressIndicator() else Text("Guardar registro")
             }
         }
+        item { TextButton(onClick = onDiscard, modifier = Modifier.fillMaxWidth()) { Text("Descartar") } }
         item { TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Volver") } }
         state.message?.let { message ->
             item { Text(message, color = MaterialTheme.colorScheme.error) }
@@ -267,6 +291,8 @@ private fun ActivityEntryCard(
     onStartChange: (LocalTime) -> Unit,
     onSelectActivity: () -> Unit,
     onDurationChange: (String) -> Unit,
+    canRemove: Boolean,
+    onRemove: () -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(
@@ -275,7 +301,16 @@ private fun ActivityEntryCard(
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Actividad ${index + 1}", style = MaterialTheme.typography.titleMedium)
-                if (!isCurrent) Text("Bloqueada", style = MaterialTheme.typography.labelMedium)
+                when {
+                    canRemove -> IconButton(onClick = onRemove) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_delete),
+                            contentDescription = "Eliminar actividad actual",
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    !isCurrent -> Text("Bloqueada", style = MaterialTheme.typography.labelMedium)
+                }
             }
             if (canEditStart) {
                 var showTimePicker by remember { mutableStateOf(false) }

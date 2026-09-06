@@ -67,6 +67,19 @@ class RetrospectiveDraftRepositoryImplTest {
     }
 
     @Test
+    fun discardDeletesOnlyTheEditableDraft() = runBlocking {
+        val repository = RetrospectiveDraftRepositoryImpl(database)
+        val draft = retrospectiveDraft()
+        repository.save(TEACHER_ID, draft)
+
+        repository.discard(TEACHER_ID, draft.id)
+
+        assertNull(repository.get(TEACHER_ID, draft.id))
+        assertNull(database.sessionDao().getSession(draft.id.toString()))
+        assertTrue(database.pendingEventDao().getPendingBatch(TEACHER_ID, 50).isEmpty())
+    }
+
+    @Test
     fun fullyClassifiedDraftCreatesOneAtomicChronologicalBatch() = runBlocking {
         val repository = RetrospectiveDraftRepositoryImpl(database, clock)
         val draft = retrospectiveDraft()

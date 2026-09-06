@@ -2,6 +2,7 @@ package co.edu.unicauca.teachlog.presentation.retrospective
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,6 +24,7 @@ class RetrospectiveScreenTest {
 
     @Test
     fun previousActivityIsLockedAndNextStartIsFixed() {
+        var removeRequested = false
         val activity = ActivityDefinition(
             id = UUID.randomUUID(),
             code = "PLANNING",
@@ -52,7 +54,7 @@ class RetrospectiveScreenTest {
                 onSelectActivity = {},
                 onDurationChange = {},
                 onAdd = {},
-                onRemoveCurrent = {},
+                onRemoveCurrent = { removeRequested = true },
                 onSave = {},
                 onBack = {},
             )
@@ -62,6 +64,11 @@ class RetrospectiveScreenTest {
         composeRule.onNodeWithText("Duración: 60 min").assertIsDisplayed()
         composeRule.onNodeWithText("Hora inicial: 2026-09-05 09:00 AM").assertIsDisplayed()
         composeRule.onNodeWithText("Seleccionar actividad").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Eliminar actividad actual")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.runOnIdle { check(removeRequested) }
+        composeRule.onNodeWithText("Eliminar actividad actual").assertDoesNotExist()
     }
 
     @Test
@@ -141,6 +148,26 @@ class RetrospectiveScreenTest {
 
         composeRule.onNodeWithText("Fecha: 2026-09-05").performClick()
         composeRule.onNodeWithText("Aceptar").assertIsDisplayed()
+    }
+
+    @Test
+    fun retrospectiveDiscardActionIsAvailable() {
+        composeRule.setContent {
+            RetrospectiveSetup(
+                state = RetrospectiveState(
+                    date = LocalDate.parse("2026-09-05"),
+                    startTime = LocalTime.parse("08:00"),
+                    isLoadingContexts = false,
+                ),
+                onSelectContext = {},
+                onDateChange = {},
+                onContinue = {},
+                onClose = {},
+                onDiscard = {},
+            )
+        }
+
+        composeRule.onNodeWithText("Descartar").assertIsDisplayed()
     }
 
     @Test

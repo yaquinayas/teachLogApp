@@ -21,6 +21,7 @@ class SessionTimeOverlapException(
 interface RetrospectiveDraftRepository {
     suspend fun save(teacherId: String, draft: RetrospectiveDraft)
     suspend fun get(teacherId: String, draftId: UUID): RetrospectiveDraft?
+    suspend fun discard(teacherId: String, draftId: UUID)
     suspend fun prepareSubmission(
         teacherId: String,
         draftId: UUID,

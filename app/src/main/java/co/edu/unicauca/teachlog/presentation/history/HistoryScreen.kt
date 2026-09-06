@@ -55,6 +55,7 @@ fun HistoryScreen(
             onUpdateSessionRange = viewModel::updateSessionTime,
             onSave = viewModel::submitEditor,
             onClose = viewModel::closeEditor,
+            onDiscard = viewModel::discardEditorChanges,
             mode = SessionEditorMode.FIXED_DISTRIBUTION,
             periodDistribution = state.periodDistribution,
             onOpenDistribution = viewModel::openPeriodDistribution,

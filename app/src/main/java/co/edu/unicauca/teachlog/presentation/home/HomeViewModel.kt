@@ -332,6 +332,28 @@ class HomeViewModel(
         persistCurrentDraft(closeAfterSave = true)
     }
 
+    fun discardEditorChanges() {
+        val teacher = teacherId ?: return
+        val draft = _state.value.editDraft ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(isSavingEditor = true, message = null) }
+            runCatching { sessionEditDraftRepository.discardDraft(teacher, draft.sessionId) }
+                .onSuccess {
+                    _state.update {
+                        it.copy(
+                            isEditorOpen = false,
+                            editDraft = null,
+                            editorErrors = emptySet(),
+                            isSavingEditor = false,
+                            isSelectorOpen = false,
+                            editingPeriodId = null,
+                        )
+                    }
+                }
+                .onFailure { showEditorError("No fue posible descartar los cambios.") }
+        }
+    }
+
     fun selectPeriodActivity(periodId: java.util.UUID) {
         _state.update { it.copy(editingPeriodId = periodId) }
         openSelector(SelectorPurpose.ASSIGN_EDITOR_PERIOD)

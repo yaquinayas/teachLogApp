@@ -73,6 +73,14 @@ class RetrospectiveDraftRepositoryImpl(
             ?.takeIf { it.draft.teacherId == teacherId }
             ?.toDomain()
 
+    override suspend fun discard(teacherId: String, draftId: UUID) = database.withTransaction {
+        val stored = database.retrospectiveDraftDao().getDraft(draftId.toString())
+            ?: return@withTransaction
+        require(stored.draft.teacherId == teacherId) { "Draft belongs to another teacher" }
+        require(stored.draft.status == STATUS_DRAFT) { "Prepared draft cannot be discarded" }
+        database.retrospectiveDraftDao().deleteDraft(draftId.toString())
+    }
+
     override suspend fun prepareSubmission(
         teacherId: String,
         draftId: UUID,
