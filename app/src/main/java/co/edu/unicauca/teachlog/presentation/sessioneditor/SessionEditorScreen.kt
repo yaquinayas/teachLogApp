@@ -1,5 +1,6 @@
 package co.edu.unicauca.teachlog.presentation.sessioneditor
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,6 +68,9 @@ fun SessionEditorScreen(
     onSelectDistributionActivity: () -> Unit = {},
     onConfirmDistribution: () -> Unit = {},
 ) {
+    BackHandler {
+        if (!isSaving) onClose()
+    }
     var timeEditTarget by remember { mutableStateOf<TimeEditTarget?>(null) }
     LazyColumn(
         modifier = Modifier

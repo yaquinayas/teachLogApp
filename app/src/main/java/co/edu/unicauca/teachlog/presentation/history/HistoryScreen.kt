@@ -1,5 +1,6 @@
 package co.edu.unicauca.teachlog.presentation.history
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -218,6 +219,7 @@ fun SessionDetailContent(
     onEdit: () -> Unit,
     onClose: () -> Unit,
 ) {
+    BackHandler(onBack = onClose)
     val classification = session.endedAt?.let { session.classification() }
     LazyColumn(
         Modifier.fillMaxSize().padding(20.dp),

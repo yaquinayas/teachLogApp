@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.espresso.Espresso.pressBack
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -13,6 +14,7 @@ import java.util.UUID
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 class RetrospectiveScreenTest {
@@ -139,5 +141,36 @@ class RetrospectiveScreenTest {
 
         composeRule.onNodeWithText("Fecha: 2026-09-05").performClick()
         composeRule.onNodeWithText("Aceptar").assertIsDisplayed()
+    }
+
+    @Test
+    fun systemBackFromActivitiesReturnsToSetup() {
+        val wentBack = AtomicBoolean(false)
+        composeRule.setContent {
+            RetrospectiveActivities(
+                state = RetrospectiveState(
+                    date = LocalDate.parse("2026-09-05"),
+                    startTime = LocalTime.parse("08:00"),
+                    step = RetrospectiveStep.ACTIVITIES,
+                    entries = listOf(
+                        RetrospectiveActivityEntry(
+                            startedAt = LocalDateTime.parse("2026-09-05T08:00:00"),
+                        )
+                    ),
+                    isLoadingContexts = false,
+                ),
+                onStartChange = {},
+                onSelectActivity = {},
+                onDurationChange = {},
+                onAdd = {},
+                onRemoveCurrent = {},
+                onSave = {},
+                onBack = { wentBack.set(true) },
+            )
+        }
+
+        pressBack()
+
+        composeRule.runOnIdle { check(wentBack.get()) }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.espresso.Espresso.pressBack
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.ActivitySegment
 import co.edu.unicauca.teachlog.domain.model.ActivitySession
@@ -15,6 +16,7 @@ import java.util.UUID
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 class HistoryScreenTest {
@@ -65,6 +67,25 @@ class HistoryScreenTest {
         composeRule.onNodeWithText("Sin clasificar").assertIsDisplayed()
         composeRule.onNodeWithText("Completar").assertIsDisplayed()
         composeRule.onNodeWithText("Sincronizado").assertIsDisplayed()
+    }
+
+    @Test
+    fun systemBackFromDetailReturnsToHistory() {
+        val closed = AtomicBoolean(false)
+        composeRule.setContent {
+            SessionDetailContent(
+                session = completedSession(),
+                syncState = SessionSyncState.SYNCED,
+                isLoading = false,
+                message = null,
+                onEdit = {},
+                onClose = { closed.set(true) },
+            )
+        }
+
+        pressBack()
+
+        composeRule.runOnIdle { check(closed.get()) }
     }
 
     private fun completedSession(): ActivitySession {

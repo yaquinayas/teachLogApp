@@ -1,5 +1,6 @@
 package co.edu.unicauca.teachlog.presentation.main
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
@@ -60,7 +61,8 @@ fun MainScreen(
 ) {
     val profileState by profileViewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    var selectedRoute by rememberSaveable { mutableStateOf(Routes.HOME) }
+    var routeHistory by rememberSaveable { mutableStateOf(listOf(Routes.HOME)) }
+    val selectedRoute = routeHistory.last()
     var isRetrospectiveOpen by rememberSaveable { mutableStateOf(false) }
     var isSuggestionOpen by rememberSaveable { mutableStateOf(false) }
     var isHealthConnectOpen by rememberSaveable { mutableStateOf(false) }
@@ -70,6 +72,18 @@ fun MainScreen(
         confirmationMessage?.let { message ->
             snackbarHostState.showSnackbar(message)
             confirmationMessage = null
+        }
+    }
+
+    BackHandler(
+        enabled = isHealthConnectOpen || isSuggestionOpen || isRetrospectiveOpen ||
+            routeHistory.size > 1,
+    ) {
+        when {
+            isHealthConnectOpen -> isHealthConnectOpen = false
+            isSuggestionOpen -> isSuggestionOpen = false
+            isRetrospectiveOpen -> isRetrospectiveOpen = false
+            routeHistory.size > 1 -> routeHistory = routeHistory.dropLast(1)
         }
     }
 
@@ -92,7 +106,7 @@ fun MainScreen(
             onClose = { isRetrospectiveOpen = false },
             onSaved = {
                 isRetrospectiveOpen = false
-                selectedRoute = Routes.HOME
+                routeHistory = listOf(Routes.HOME)
                 confirmationMessage = "Registro de actividad pasada guardado"
             },
             onSuggestActivity = { isSuggestionOpen = true },
@@ -107,7 +121,11 @@ fun MainScreen(
                 MainDestination.entries.forEach { destination ->
                     NavigationBarItem(
                         selected = selectedRoute == destination.route,
-                        onClick = { selectedRoute = destination.route },
+                        onClick = {
+                            if (selectedRoute != destination.route) {
+                                routeHistory = routeHistory + destination.route
+                            }
+                        },
                         icon = {
                             BadgedBox(
                                 badge = {

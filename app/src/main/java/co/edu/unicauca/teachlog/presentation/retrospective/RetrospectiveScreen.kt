@@ -1,5 +1,6 @@
 package co.edu.unicauca.teachlog.presentation.retrospective
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -96,6 +97,7 @@ fun RetrospectiveSetup(
     onContinue: () -> Unit,
     onClose: () -> Unit,
 ) {
+    BackHandler(onBack = onClose)
     var showDatePicker by remember { mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize().padding(24.dp),
@@ -205,6 +207,7 @@ internal fun RetrospectiveActivities(
     onSave: () -> Unit,
     onBack: () -> Unit,
 ) {
+    BackHandler(onBack = onBack)
     LazyColumn(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
