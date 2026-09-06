@@ -25,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -201,9 +202,19 @@ private fun CalendarDateDialog(
     onDismiss: () -> Unit,
     onConfirm: (LocalDate) -> Unit,
 ) {
+    val maximumDate = LocalDate.now()
+    val selectableDates = remember(maximumDate) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                isRetrospectiveDateSelectable(utcTimeMillis, maximumDate)
+
+            override fun isSelectableYear(year: Int): Boolean = year <= maximumDate.year
+        }
+    }
     val pickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialDate.atStartOfDay(ZoneOffset.UTC)
             .toInstant().toEpochMilli(),
+        selectableDates = selectableDates,
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -222,6 +233,11 @@ private fun CalendarDateDialog(
         DatePicker(state = pickerState)
     }
 }
+
+internal fun isRetrospectiveDateSelectable(
+    utcTimeMillis: Long,
+    maximumDate: LocalDate,
+): Boolean = utcTimeMillis <= maximumDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
 @Composable
 internal fun RetrospectiveActivities(
