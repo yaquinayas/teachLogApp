@@ -6,6 +6,7 @@ import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
 import co.edu.unicauca.teachlog.domain.model.DraftValidationError
 import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
 import java.util.UUID
+import co.edu.unicauca.teachlog.presentation.sessioneditor.PeriodDistributionState
 
 data class HistoryState(
     val sessions: List<ActivitySession> = emptyList(),
@@ -26,4 +27,5 @@ data class HistoryState(
     val selectedActivity: ActivityDefinition? = null,
     val isLoadingActivities: Boolean = false,
     val canLoadMoreActivities: Boolean = false,
+    val periodDistribution: PeriodDistributionState? = null,
 )

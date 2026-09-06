@@ -77,6 +77,34 @@ data class SessionEditDraft(
     fun updateSessionRange(startedAt: Instant, endedAt: Instant): SessionEditDraft =
         copy(startedAt = startedAt, endedAt = endedAt)
 
+    fun replacePeriodDistribution(
+        periodId: UUID,
+        replacements: List<DraftActivityPeriod>,
+    ): SessionEditDraft {
+        val original = requireNotNull(periods.singleOrNull { it.id == periodId }) {
+            "Draft period not found"
+        }
+        require(replacements.isNotEmpty()) { "Distribution cannot be empty" }
+        val ordered = replacements.sortedBy { it.startedAt }
+        require(ordered.first().startedAt == original.startedAt) {
+            "Distribution must preserve the original start"
+        }
+        require(ordered.last().endedAt == original.endedAt) {
+            "Distribution must preserve the original end"
+        }
+        require(ordered.all { it.activity != null && it.startedAt < it.endedAt }) {
+            "Distribution periods must be classified and valid"
+        }
+        require(ordered.zipWithNext().all { (first, second) -> first.endedAt == second.startedAt }) {
+            "Distribution must be contiguous"
+        }
+        return copy(
+            periods = periods.flatMap { period ->
+                if (period.id == periodId) ordered else listOf(period)
+            }.sortedBy { it.startedAt }
+        )
+    }
+
     fun validateForSubmission(): Set<DraftValidationError> {
         val errors = linkedSetOf<DraftValidationError>()
         if (startedAt >= endedAt) errors += DraftValidationError.INVALID_SESSION_RANGE

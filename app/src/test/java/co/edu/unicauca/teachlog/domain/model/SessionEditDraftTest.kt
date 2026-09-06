@@ -110,6 +110,26 @@ class SessionEditDraftTest {
     }
 
     @Test
+    fun replacementDistributionPreservesOriginalBoundaries() {
+        val originalId = UUID.randomUUID()
+        val secondId = UUID.randomUUID()
+        val original = period("13:00:00", "14:00:00", id = originalId)
+
+        val result = draft(periods = listOf(original, period("14:00:00", "15:00:00")))
+            .replacePeriodDistribution(
+                originalId,
+                listOf(
+                    original.copy(endedAt = at("13:30:00")),
+                    period("13:30:00", "14:00:00", id = secondId),
+                ),
+            )
+
+        assertEquals(3, result.periods.size)
+        assertEquals(listOf(originalId, secondId), result.periods.take(2).map { it.id })
+        assertTrue(result.validateForSubmission().isEmpty())
+    }
+
+    @Test
     fun periodOutsideEditedSessionRangeIsRejected() {
         val errors = draft(
             periods = listOf(period("13:00:00", "15:00:00"))

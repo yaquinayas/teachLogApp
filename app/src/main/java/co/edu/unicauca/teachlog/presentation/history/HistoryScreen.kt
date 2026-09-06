@@ -29,6 +29,7 @@ import co.edu.unicauca.teachlog.presentation.activityselector.ActivitySelectorSh
 import co.edu.unicauca.teachlog.presentation.home.HomeState
 import co.edu.unicauca.teachlog.presentation.home.SelectorPurpose
 import co.edu.unicauca.teachlog.presentation.sessioneditor.SessionEditorScreen
+import co.edu.unicauca.teachlog.presentation.sessioneditor.SessionEditorMode
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
@@ -53,6 +54,15 @@ fun HistoryScreen(
             onUpdateSessionRange = viewModel::updateSessionTime,
             onSave = viewModel::submitEditor,
             onClose = viewModel::closeEditor,
+            mode = SessionEditorMode.FIXED_DISTRIBUTION,
+            periodDistribution = state.periodDistribution,
+            onOpenDistribution = viewModel::openPeriodDistribution,
+            onCancelDistribution = viewModel::cancelPeriodDistribution,
+            onUpdateDistributionDuration = viewModel::updateDistributionDuration,
+            onAddDistributionActivity = viewModel::addDistributionActivity,
+            onRemoveDistributionActivity = viewModel::removeLastDistributionActivity,
+            onSelectDistributionActivity = viewModel::selectDistributionActivity,
+            onConfirmDistribution = viewModel::confirmPeriodDistribution,
         )
         state.selectedSession != null -> SessionDetailContent(
             session = requireNotNull(state.selectedSession),

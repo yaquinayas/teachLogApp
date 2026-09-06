@@ -896,6 +896,20 @@ Las correcciones pueden incluir:
 -   Dividir periodos.
 -   Reasignar actividades.
 
+En la primera fase de edición histórica, el inicio y fin de la sesión y las
+pausas registradas permanecen fijos. Cada periodo de actividad puede abrirse en
+un editor focalizado para distribuir únicamente su intervalo original:
+
+-   La actividad original conserva su inicio y tipo.
+-   Al reducir la duración queda tiempo disponible dentro del mismo periodo.
+-   Una nueva actividad comienza al finalizar la anterior y absorbe inicialmente
+    todo el tiempo restante.
+-   Solo la última actividad agregada permanece editable.
+-   Al eliminarla, la anterior vuelve a absorber el tiempo liberado.
+-   Confirmar exige clasificar todo el intervalo original; cancelar descarta la
+    distribución local del periodo.
+-   Las pausas existentes se muestran y respetan, pero no se crean ni modifican.
+
 Las modificaciones deben respetar las invariantes temporales del
 dominio.
 

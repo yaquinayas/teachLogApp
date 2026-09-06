@@ -10,6 +10,7 @@ import co.edu.unicauca.teachlog.domain.repository.ActivityDefinitionRepository
 import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
 import co.edu.unicauca.teachlog.domain.repository.SessionEditDraftRepository
 import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
+import co.edu.unicauca.teachlog.presentation.sessioneditor.PeriodDistributionState
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -48,7 +49,12 @@ class HistoryViewModel(
     }
 
     fun closeDetail() = _state.update {
-        it.copy(selectedSession = null, editorDraft = null, message = null)
+        it.copy(
+            selectedSession = null,
+            editorDraft = null,
+            periodDistribution = null,
+            message = null,
+        )
     }
 
     fun openEditor() {
@@ -78,7 +84,10 @@ class HistoryViewModel(
         }
     }
 
-    fun closeEditor() = persistDraft(close = true)
+    fun closeEditor() {
+        _state.update { it.copy(periodDistribution = null) }
+        persistDraft(close = true)
+    }
 
     fun selectPeriodActivity(periodId: UUID) {
         _state.update {
@@ -101,13 +110,83 @@ class HistoryViewModel(
     }
 
     fun confirmActivitySelection() {
-        val draft = _state.value.editorDraft ?: return
-        val periodId = _state.value.editingPeriodId ?: return
         val activity = _state.value.selectedActivity ?: return
-        updateDraft(draft.assignActivity(periodId, ActivityReference(activity.id, activity.name)))
+        val distribution = _state.value.periodDistribution
+        if (distribution != null) {
+            _state.update {
+                it.copy(
+                    periodDistribution = distribution.assignLast(
+                        ActivityReference(activity.id, activity.name)
+                    ),
+                )
+            }
+        } else {
+            val draft = _state.value.editorDraft ?: return
+            val periodId = _state.value.editingPeriodId ?: return
+            updateDraft(draft.assignActivity(periodId, ActivityReference(activity.id, activity.name)))
+        }
         _state.update {
             it.copy(isSelectorOpen = false, selectedActivity = null, editingPeriodId = null)
         }
+        if (distribution == null) persistDraft(close = false)
+    }
+
+    fun openPeriodDistribution(periodId: UUID) {
+        val period = _state.value.editorDraft?.periods?.singleOrNull { it.id == periodId } ?: return
+        _state.update {
+            it.copy(
+                periodDistribution = PeriodDistributionState.from(period),
+                message = null,
+            )
+        }
+    }
+
+    fun cancelPeriodDistribution() = _state.update {
+        it.copy(periodDistribution = null, message = null)
+    }
+
+    fun updateDistributionDuration(minutes: Long) {
+        val distribution = _state.value.periodDistribution ?: return
+        runCatching { distribution.updateLastDuration(minutes) }
+            .onSuccess { changed ->
+                _state.update { it.copy(periodDistribution = changed, message = null) }
+            }
+            .onFailure {
+                _state.update { it.copy(message = "La duración supera el periodo disponible.") }
+            }
+    }
+
+    fun addDistributionActivity() {
+        val distribution = _state.value.periodDistribution ?: return
+        runCatching { distribution.addActivity() }
+            .onSuccess { changed ->
+                _state.update { it.copy(periodDistribution = changed, message = null) }
+            }
+    }
+
+    fun removeLastDistributionActivity() {
+        val distribution = _state.value.periodDistribution ?: return
+        runCatching { distribution.removeLast() }
+            .onSuccess { changed ->
+                _state.update { it.copy(periodDistribution = changed, message = null) }
+            }
+    }
+
+    fun selectDistributionActivity() {
+        val entryId = _state.value.periodDistribution?.entries?.lastOrNull()?.id ?: return
+        selectPeriodActivity(entryId)
+    }
+
+    fun confirmPeriodDistribution() {
+        val draft = _state.value.editorDraft ?: return
+        val distribution = _state.value.periodDistribution ?: return
+        if (!distribution.canConfirm) return
+        val changed = draft.replacePeriodDistribution(
+            distribution.originalPeriodId,
+            distribution.toPeriods(),
+        )
+        updateDraft(changed)
+        _state.update { it.copy(periodDistribution = null, message = null) }
         persistDraft(close = false)
     }
 
@@ -150,6 +229,7 @@ class HistoryViewModel(
                 _state.update {
                     it.copy(
                         editorDraft = null,
+                        periodDistribution = null,
                         selectedSession = null,
                         isSavingEditor = false,
                         message = "Cambios pendientes de sincronizar.",

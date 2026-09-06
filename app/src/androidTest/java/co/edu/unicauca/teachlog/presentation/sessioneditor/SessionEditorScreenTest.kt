@@ -69,6 +69,60 @@ class SessionEditorScreenTest {
         composeRule.onNodeWithText("Guardar cambios").assertIsEnabled()
     }
 
+    @Test
+    fun fixedDistributionModeKeepsSessionRangeAndOffersPeriodDistribution() {
+        composeRule.setContent {
+            MaterialTheme {
+                SessionEditorScreen(
+                    draft = draft(ActivityReference(UUID.randomUUID(), "Planeación")),
+                    errors = emptySet(),
+                    isSaving = false,
+                    onSelectActivity = {},
+                    onSplit = {},
+                    onUpdatePeriod = { _, _, _ -> },
+                    onUpdateSessionRange = { _, _ -> },
+                    onSave = {},
+                    onClose = {},
+                    mode = SessionEditorMode.FIXED_DISTRIBUTION,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Inicio y fin de sesión fijos").assertExists()
+        composeRule.onNodeWithText("Tiempo activo: 2 h 0 min").assertExists()
+        composeRule.onNodeWithText("Distribuir este periodo").assertExists()
+    }
+
+    @Test
+    fun distributionSheetShowsRemainingTimeAndConfirmationActions() {
+        val draft = draft(ActivityReference(UUID.randomUUID(), "Planeación"))
+        val distribution = PeriodDistributionState.from(draft.periods.single())
+            .updateLastDuration(60)
+        composeRule.setContent {
+            MaterialTheme {
+                SessionEditorScreen(
+                    draft = draft,
+                    errors = emptySet(),
+                    isSaving = false,
+                    onSelectActivity = {},
+                    onSplit = {},
+                    onUpdatePeriod = { _, _, _ -> },
+                    onUpdateSessionRange = { _, _ -> },
+                    onSave = {},
+                    onClose = {},
+                    mode = SessionEditorMode.FIXED_DISTRIBUTION,
+                    periodDistribution = distribution,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Distribuir periodo").assertExists()
+        composeRule.onNodeWithText("Tiempo restante: 1 h 0 min").assertExists()
+        composeRule.onNodeWithText("Agregar actividad").assertExists()
+        composeRule.onNodeWithText("Confirmar distribución").assertIsNotEnabled()
+        composeRule.onNodeWithText("Cancelar").assertExists()
+    }
+
     private fun draft(activity: ActivityReference?) = SessionEditDraft(
         sessionId = UUID.randomUUID(),
         startedAt = Instant.parse("2026-08-17T13:00:00Z"),

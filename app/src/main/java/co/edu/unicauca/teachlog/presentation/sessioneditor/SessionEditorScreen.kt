@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -12,7 +13,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -23,7 +26,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 import co.edu.unicauca.teachlog.domain.model.DraftActivityPeriod
 import co.edu.unicauca.teachlog.domain.model.DraftValidationError
 import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
@@ -31,6 +36,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.time.Duration
+
+enum class SessionEditorMode { FLEXIBLE, FIXED_DISTRIBUTION }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,6 +53,15 @@ fun SessionEditorScreen(
     onUpdateSessionRange: (Instant, Instant) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
+    mode: SessionEditorMode = SessionEditorMode.FLEXIBLE,
+    periodDistribution: PeriodDistributionState? = null,
+    onOpenDistribution: (UUID) -> Unit = {},
+    onCancelDistribution: () -> Unit = {},
+    onUpdateDistributionDuration: (Long) -> Unit = {},
+    onAddDistributionActivity: () -> Unit = {},
+    onRemoveDistributionActivity: () -> Unit = {},
+    onSelectDistributionActivity: () -> Unit = {},
+    onConfirmDistribution: () -> Unit = {},
 ) {
     var timeEditTarget by remember { mutableStateOf<TimeEditTarget?>(null) }
     LazyColumn(
@@ -56,28 +73,37 @@ fun SessionEditorScreen(
         item {
             Text("Distribución del tiempo", style = MaterialTheme.typography.headlineSmall)
             Text("${formatEditorTime(draft.startedAt)} – ${formatEditorTime(draft.endedAt)}")
-            OutlinedButton(
-                onClick = { timeEditTarget = TimeEditTarget.SessionStart(draft.startedAt) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Cambiar inicio de sesión") }
-            OutlinedButton(
-                onClick = { timeEditTarget = TimeEditTarget.SessionEnd(draft.endedAt) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Cambiar fin de sesión") }
+            if (mode == SessionEditorMode.FIXED_DISTRIBUTION) {
+                Text("Inicio y fin de sesión fijos")
+                Text("Tiempo activo: ${formatDuration(activeDuration(draft))}")
+            } else {
+                OutlinedButton(
+                    onClick = { timeEditTarget = TimeEditTarget.SessionStart(draft.startedAt) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Cambiar inicio de sesión") }
+                OutlinedButton(
+                    onClick = { timeEditTarget = TimeEditTarget.SessionEnd(draft.endedAt) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Cambiar fin de sesión") }
+            }
         }
 
         items(draft.periods, key = { it.id }) { period ->
-            PeriodCard(
-                period = period,
-                onSelectActivity = onSelectActivity,
-                onSplit = onSplit,
-                onEditStart = {
-                    timeEditTarget = TimeEditTarget.PeriodStart(period.id, period.startedAt)
-                },
-                onEditEnd = {
-                    timeEditTarget = TimeEditTarget.PeriodEnd(period.id, period.endedAt)
-                },
-            )
+            if (mode == SessionEditorMode.FIXED_DISTRIBUTION) {
+                HistoricalPeriodCard(period, onOpenDistribution)
+            } else {
+                PeriodCard(
+                    period = period,
+                    onSelectActivity = onSelectActivity,
+                    onSplit = onSplit,
+                    onEditStart = {
+                        timeEditTarget = TimeEditTarget.PeriodStart(period.id, period.startedAt)
+                    },
+                    onEditEnd = {
+                        timeEditTarget = TimeEditTarget.PeriodEnd(period.id, period.endedAt)
+                    },
+                )
+            }
         }
 
         if (draft.pauses.isNotEmpty()) {
@@ -144,6 +170,153 @@ fun SessionEditorScreen(
                 timeEditTarget = null
             },
         )
+    }
+    periodDistribution?.let { distribution ->
+        PeriodDistributionSheet(
+            state = distribution,
+            message = message,
+            onDismiss = onCancelDistribution,
+            onUpdateDuration = onUpdateDistributionDuration,
+            onAddActivity = onAddDistributionActivity,
+            onRemoveLast = onRemoveDistributionActivity,
+            onSelectActivity = onSelectDistributionActivity,
+            onConfirm = onConfirmDistribution,
+        )
+    }
+}
+
+@Composable
+private fun HistoricalPeriodCard(
+    period: DraftActivityPeriod,
+    onOpenDistribution: (UUID) -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("${formatEditorTime(period.startedAt)} – ${formatEditorTime(period.endedAt)}")
+            Text(period.activity?.name ?: "Sin clasificar", style = MaterialTheme.typography.titleMedium)
+            Text("Duración: ${formatDuration(Duration.between(period.startedAt, period.endedAt))}")
+            Button(
+                onClick = { onOpenDistribution(period.id) },
+                enabled = period.activity != null,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Distribuir este periodo") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PeriodDistributionSheet(
+    state: PeriodDistributionState,
+    message: String?,
+    onDismiss: () -> Unit,
+    onUpdateDuration: (Long) -> Unit,
+    onAddActivity: () -> Unit,
+    onRemoveLast: () -> Unit,
+    onSelectActivity: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { Text("Distribuir periodo", style = MaterialTheme.typography.headlineSmall) }
+            item {
+                Text(
+                    "Periodo fijo: ${formatEditorTime(state.originalStartedAt)} – " +
+                        formatEditorTime(state.originalEndedAt)
+                )
+                Text("Tiempo restante: ${formatDuration(state.remaining)}")
+            }
+            items(state.entries, key = { it.id }) { entry ->
+                val isLast = entry.id == state.entries.last().id
+                DistributionEntryCard(
+                    entry = entry,
+                    isLast = isLast,
+                    onUpdateDuration = onUpdateDuration,
+                    onSelectActivity = onSelectActivity,
+                )
+            }
+            if (state.canAdd) {
+                item {
+                    Button(onClick = onAddActivity, modifier = Modifier.fillMaxWidth()) {
+                        Text("Agregar actividad")
+                    }
+                }
+            }
+            if (state.entries.size > 1) {
+                item {
+                    TextButton(onClick = onRemoveLast, modifier = Modifier.fillMaxWidth()) {
+                        Text("Eliminar última actividad")
+                    }
+                }
+            }
+            message?.let { value ->
+                item { Text(value, color = MaterialTheme.colorScheme.error) }
+            }
+            item {
+                Button(
+                    onClick = onConfirm,
+                    enabled = state.canConfirm,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Confirmar distribución") }
+            }
+            item {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text("Cancelar")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DistributionEntryCard(
+    entry: PeriodDistributionEntry,
+    isLast: Boolean,
+    onUpdateDuration: (Long) -> Unit,
+    onSelectActivity: () -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(entry.activity?.name ?: "Actividad sin seleccionar")
+                if (!isLast) Text("Bloqueada", style = MaterialTheme.typography.labelMedium)
+            }
+            Text("Inicio fijo: ${formatEditorTime(entry.startedAt)}")
+            Text("Fin: ${formatEditorTime(entry.endedAt)}")
+            if (isLast) {
+                if (!entry.isOriginal) {
+                    OutlinedButton(onClick = onSelectActivity, modifier = Modifier.fillMaxWidth()) {
+                        Text(entry.activity?.name ?: "Seleccionar actividad")
+                    }
+                }
+                var durationText by remember(entry.id, entry.endedAt) {
+                    mutableStateOf(Duration.between(entry.startedAt, entry.endedAt).toMinutes().toString())
+                }
+                OutlinedTextField(
+                    value = durationText,
+                    onValueChange = { value ->
+                        if (value.all(Char::isDigit)) {
+                            durationText = value
+                            value.toLongOrNull()?.takeIf { it > 0 }?.let(onUpdateDuration)
+                        }
+                    },
+                    label = { Text("Duración (minutos)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Text("Duración: ${formatDuration(Duration.between(entry.startedAt, entry.endedAt))}")
+            }
+        }
     }
 }
 
@@ -233,6 +406,18 @@ private val editorTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 private fun formatEditorTime(instant: Instant): String =
     editorTimeFormatter.format(instant.atZone(ZoneId.systemDefault()))
+
+private fun activeDuration(draft: SessionEditDraft): Duration {
+    val total = Duration.between(draft.startedAt, draft.endedAt)
+    val paused = draft.pauses.fold(Duration.ZERO) { accumulated, pause ->
+        val end = pause.endedAt
+        if (end == null) accumulated else accumulated.plus(Duration.between(pause.startedAt, end))
+    }
+    return total.minus(paused)
+}
+
+private fun formatDuration(duration: Duration): String =
+    "${duration.toHours()} h ${duration.toMinutes() % 60} min"
 
 private fun validationMessage(errors: Set<DraftValidationError>): String = when {
     DraftValidationError.UNCLASSIFIED_PERIOD in errors ||
