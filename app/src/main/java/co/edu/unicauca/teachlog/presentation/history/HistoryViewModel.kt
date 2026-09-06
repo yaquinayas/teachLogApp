@@ -13,6 +13,9 @@ import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
 import co.edu.unicauca.teachlog.presentation.sessioneditor.PeriodDistributionState
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -267,7 +270,8 @@ class HistoryViewModel(
                     it.copy(
                         isSavingEditor = false,
                         message = if (error is SessionTimeOverlapException) {
-                            "Conflicto: ${error.conflict.startedAt} – ${error.conflict.endedAt ?: "en curso"}."
+                            "Conflicto: ${formatConflictTime(error.conflict.startedAt)} – " +
+                                "${error.conflict.endedAt?.let(::formatConflictTime) ?: "en curso"}."
                         } else {
                             "No fue posible guardar los cambios."
                         },
@@ -401,3 +405,9 @@ class HistoryViewModel(
         if (reset) refreshJob = job
     }
 }
+
+private val conflictDateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd/MM/yyyy hh:mm a", Locale.US)
+
+private fun formatConflictTime(instant: Instant): String =
+    conflictDateTimeFormatter.format(instant.atZone(ZoneId.systemDefault()))

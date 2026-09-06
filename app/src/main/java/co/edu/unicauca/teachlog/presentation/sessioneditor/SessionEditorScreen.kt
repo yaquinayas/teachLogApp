@@ -44,6 +44,7 @@ import co.edu.unicauca.teachlog.domain.model.SessionEditDraft
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import java.time.Duration
 
@@ -421,7 +422,7 @@ private fun TimeSelectionDialog(
     val pickerState = rememberTimePickerState(
         initialHour = zoned.hour,
         initialMinute = zoned.minute,
-        is24Hour = true,
+        is24Hour = false,
     )
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -455,7 +456,7 @@ private sealed interface TimeEditTarget {
     data class PeriodEnd(val periodId: UUID, override val original: Instant) : TimeEditTarget
 }
 
-private val editorTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val editorTimeFormatter = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
 
 private fun formatEditorTime(instant: Instant): String =
     editorTimeFormatter.format(instant.atZone(ZoneId.systemDefault()))

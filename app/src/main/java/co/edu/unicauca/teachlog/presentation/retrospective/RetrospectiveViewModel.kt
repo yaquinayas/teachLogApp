@@ -17,6 +17,8 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -257,7 +259,8 @@ class RetrospectiveViewModel(
                     it.copy(
                         isSaving = false,
                         message = if (error is SessionTimeOverlapException) {
-                            "Conflicto: ${error.conflict.startedAt} – ${error.conflict.endedAt ?: "en curso"}."
+                            "Conflicto: ${formatConflictTime(error.conflict.startedAt)} – " +
+                                "${error.conflict.endedAt?.let(::formatConflictTime) ?: "en curso"}."
                         } else {
                             "No fue posible guardar el registro."
                         },
@@ -398,6 +401,12 @@ class RetrospectiveViewModel(
         const val SEARCH_DEBOUNCE_MILLIS = 300L
     }
 }
+
+private val conflictDateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd/MM/yyyy hh:mm a", Locale.US)
+
+private fun formatConflictTime(instant: java.time.Instant): String =
+    conflictDateTimeFormatter.format(instant.atZone(java.time.ZoneId.systemDefault()))
 
 private fun List<RetrospectiveActivityEntry>.replaceLast(
     transform: (RetrospectiveActivityEntry) -> RetrospectiveActivityEntry,

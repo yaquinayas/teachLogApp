@@ -30,6 +30,7 @@ import co.edu.unicauca.teachlog.domain.model.HealthConnectAvailability
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun HealthConnectScreen(
@@ -124,7 +125,7 @@ private fun syncStatusLabel(state: HealthConnectState): String = when {
 }
 
 private fun formatSyncTime(epochMillis: Long): String =
-    DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+    DateTimeFormatter.ofPattern("dd/MM/yyyy hh:mm a", Locale.US)
         .withZone(ZoneId.systemDefault())
         .format(Instant.ofEpochMilli(epochMillis))
 

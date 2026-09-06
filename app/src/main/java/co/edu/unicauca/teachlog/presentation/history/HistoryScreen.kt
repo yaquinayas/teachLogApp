@@ -35,6 +35,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun HistoryScreen(
@@ -284,7 +285,7 @@ fun SessionDetailContent(
     }
 }
 
-private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
+private val TIME_FORMAT = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("EEEE, d MMMM")
 private fun formatTime(value: java.time.Instant) =
     TIME_FORMAT.format(value.atZone(ZoneId.systemDefault()))

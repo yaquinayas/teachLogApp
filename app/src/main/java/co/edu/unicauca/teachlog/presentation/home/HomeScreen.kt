@@ -44,6 +44,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -344,12 +345,13 @@ fun HomeScreen(
     }
 }
 
-private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
 
 private fun formatTime(instant: Instant): String =
     timeFormatter.format(instant.atZone(ZoneId.systemDefault()))
 
-private val dateTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+private val dateTimeFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd/MM/yyyy hh:mm a", Locale.US)
 private fun formatDateTime(instant: Instant): String =
     dateTimeFormatter.format(instant.atZone(ZoneId.systemDefault()))
 
@@ -368,7 +370,7 @@ private fun RecoveryEndDialog(
     val timeState = rememberTimePickerState(
         initialHour = zoned.hour,
         initialMinute = zoned.minute,
-        is24Hour = true,
+        is24Hour = false,
     )
     AlertDialog(
         onDismissRequest = onDismiss,
