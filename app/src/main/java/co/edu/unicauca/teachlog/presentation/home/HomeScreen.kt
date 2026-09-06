@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -200,10 +201,16 @@ fun HomeScreen(
                 Spacer(Modifier.height(24.dp))
                 Button(
                     onClick = viewModel::openActivitySelector,
-                    enabled = !state.isCheckingActiveSession,
+                    enabled = !state.isCheckingActiveSession && !state.isLoadingContexts,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(if (state.isCheckingActiveSession) "Verificando…" else "Iniciar sesión")
+                    Text(
+                        when {
+                            state.isCheckingActiveSession -> "Verificando…"
+                            state.isLoadingContexts -> "Cargando contextos…"
+                            else -> "Iniciar sesión"
+                        }
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
@@ -270,6 +277,18 @@ fun HomeScreen(
             title = { Text("Seleccionar contexto académico") },
             text = {
                 Column {
+                    if (state.isRefreshingContexts) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Text("Actualizando contextos…")
+                        }
+                    }
                     state.teachingContexts.forEach { context ->
                         TextButton(
                             onClick = { viewModel.selectTeachingContext(context) },

@@ -43,6 +43,7 @@ class HomeViewModel(
     private var teacherId: String? = null
     private var searchJob: Job? = null
     private var syncStateJob: Job? = null
+    private var contextLoadJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -106,9 +107,9 @@ class HomeViewModel(
     }
 
     fun openActivitySelector() {
-        if (_state.value.activeSession != null || teacherId == null) return
+        if (_state.value.activeSession != null || teacherId == null || contextLoadJob?.isActive == true) return
         val currentTeacherId = teacherId ?: return
-        viewModelScope.launch {
+        contextLoadJob = viewModelScope.launch {
             _state.update { it.copy(isCheckingActiveSession = true, message = null) }
             runCatching {
                 activeSessionRecoveryRepository.canStartNewSession(currentTeacherId)
@@ -127,17 +128,27 @@ class HomeViewModel(
     }
 
     fun selectTeachingContext(context: co.edu.unicauca.teachlog.domain.model.TeachingContext) {
+        contextLoadJob?.cancel()
         _state.update {
             it.copy(
                 isContextSelectorOpen = false,
                 selectedTeachingContext = context,
+                isLoadingContexts = false,
+                isRefreshingContexts = false,
             )
         }
         openSelector(SelectorPurpose.START_SESSION)
     }
 
     fun closeTeachingContextSelector() {
-        _state.update { it.copy(isContextSelectorOpen = false) }
+        contextLoadJob?.cancel()
+        _state.update {
+            it.copy(
+                isContextSelectorOpen = false,
+                isLoadingContexts = false,
+                isRefreshingContexts = false,
+            )
+        }
     }
 
     fun openActivitySelectorForResume() {
@@ -423,13 +434,34 @@ class HomeViewModel(
     }
 
     private suspend fun loadTeachingContexts(currentTeacherId: String) {
+        val cached = runCatching {
+            teachingContextRepository.getCachedSelectableContexts(currentTeacherId)
+        }.getOrDefault(emptyList())
+        val cachedAt = runCatching {
+            teachingContextRepository.getCacheLastUpdatedAt(currentTeacherId)
+        }.getOrNull()
+        val cacheIsFresh = isContextCacheFresh(cachedAt)
+        _state.update {
+            it.copy(
+                teachingContexts = cached,
+                isContextSelectorOpen = cached.isNotEmpty(),
+                isLoadingContexts = cached.isEmpty(),
+                isRefreshingContexts = !cacheIsFresh,
+                message = null,
+            )
+        }
+        if (cacheIsFresh) return
+
         runCatching {
             teachingContextRepository.getSelectableContexts(currentTeacherId)
         }.onSuccess { contexts ->
             _state.update {
                 it.copy(
                     teachingContexts = contexts,
-                    isContextSelectorOpen = contexts.isNotEmpty(),
+                    isContextSelectorOpen = it.isContextSelectorOpen ||
+                        (cached.isEmpty() && contexts.isNotEmpty()),
+                    isLoadingContexts = false,
+                    isRefreshingContexts = false,
                     message = if (contexts.isEmpty()) {
                         "No tienes contextos académicos vigentes disponibles."
                     } else null,
@@ -437,9 +469,20 @@ class HomeViewModel(
             }
         }.onFailure {
             _state.update {
-                it.copy(message = "No fue posible cargar los contextos académicos.")
+                it.copy(
+                    isLoadingContexts = false,
+                    isRefreshingContexts = false,
+                    message = if (cached.isEmpty()) {
+                        "No fue posible cargar los contextos académicos."
+                    } else null,
+                )
             }
         }
+    }
+
+    private fun isContextCacheFresh(cachedAtEpochMillis: Long?): Boolean {
+        val cachedAt = cachedAtEpochMillis ?: return false
+        return clock.millis() - cachedAt in 0 until CONTEXT_CACHE_TTL_MILLIS
     }
 
     private fun assignSelectedActivityToPeriod() {
@@ -626,6 +669,7 @@ class HomeViewModel(
     }
 
     private companion object {
+        const val CONTEXT_CACHE_TTL_MILLIS = 5 * 60 * 1000L
         const val SEARCH_DEBOUNCE_MILLIS = 300L
         const val TIMER_TICK_MILLIS = 1_000L
         const val PAGE_SIZE = 20

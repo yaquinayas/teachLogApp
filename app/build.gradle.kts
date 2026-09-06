@@ -18,11 +18,11 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val wearableBaseUrl = providers.gradleProperty("WEARABLE_BASE_URL")
-            .orElse("http://10.0.2.2:8084/")
+            .orElse("http://127.0.0.1:8084/")
             .get()
         buildConfigField("String", "WEARABLE_BASE_URL", "\"$wearableBaseUrl\"")
         val localServicesHost = providers.gradleProperty("LOCAL_SERVICES_HOST")
-            .orElse("10.0.2.2")
+            .orElse("127.0.0.1")
             .get()
         buildConfigField("String", "LOCAL_SERVICES_HOST", "\"$localServicesHost\"")
     }

@@ -31,6 +31,8 @@ data class HomeState(
     val isContextSelectorOpen: Boolean = false,
     val teachingContexts: List<TeachingContext> = emptyList(),
     val selectedTeachingContext: TeachingContext? = null,
+    val isLoadingContexts: Boolean = false,
+    val isRefreshingContexts: Boolean = false,
     val selectorPurpose: SelectorPurpose = SelectorPurpose.START_SESSION,
     val search: String = "",
     val activities: List<ActivityDefinition> = emptyList(),
