@@ -3,8 +3,10 @@ package co.edu.unicauca.teachlog.presentation.sessioneditor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
 import co.edu.unicauca.teachlog.domain.model.DraftActivityPeriod
 import co.edu.unicauca.teachlog.domain.model.DraftValidationError
@@ -118,6 +120,7 @@ class SessionEditorScreenTest {
 
         composeRule.onNodeWithText("Distribuir periodo").assertExists()
         composeRule.onNodeWithText("Tiempo restante: 1 h 0 min").assertExists()
+        composeRule.onNodeWithText("Duración (minutos)").performClick().assertIsDisplayed()
         composeRule.onNodeWithText("Agregar actividad").assertExists()
         composeRule.onNodeWithText("Confirmar distribución").assertIsNotEnabled()
         composeRule.onNodeWithText("Cancelar").assertExists()
