@@ -109,6 +109,7 @@ fun AppNavGraph(viewModel: LoginViewModel){
             LoginScreen(
                 viewModel = viewModel,
                 onLoginSuccess = {
+                    viewModel.consumeLoginSuccess()
                     navController.navigate(Routes.SPLASH) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }

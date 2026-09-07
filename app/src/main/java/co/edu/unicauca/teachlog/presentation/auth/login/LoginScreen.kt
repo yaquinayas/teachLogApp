@@ -8,7 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +24,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
 
 import co.edu.unicauca.teachlog.presentation.auth.login.LoginState
 import co.edu.unicauca.teachlog.presentation.auth.login.LoginViewModel
@@ -33,19 +43,37 @@ fun LoginScreen(viewModel: LoginViewModel,
 
     var email by remember { mutableStateOf("") }
     var password by remember {mutableStateOf("")}
+    var passwordVisible by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(state) {
-        if (state is LoginState.Success) {
-            onLoginSuccess()
+        when (val currentState = state) {
+            is LoginState.Success -> onLoginSuccess()
+            is LoginState.Error -> {
+                if (currentState.type == LoginErrorType.INVALID_CREDENTIALS) {
+                    password = ""
+                }
+                val message = when (currentState.type) {
+                    LoginErrorType.INVALID_CREDENTIALS -> "Usuario o contraseña incorrecta"
+                    LoginErrorType.NO_CONNECTION -> "Sin conexión a Internet"
+                    LoginErrorType.SERVICE_UNAVAILABLE -> "Servicio no disponible"
+                }
+                snackbarHostState.showSnackbar(message)
+                viewModel.consumeError()
+            }
+            else -> Unit
         }
     }
 
-    Column (
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center
-    ){
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { contentPadding ->
+      Column (
+        modifier = Modifier.fillMaxSize().padding(contentPadding).padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+      ) {
         Text(
             text = "TeachLog",
             style = MaterialTheme.typography.headlineMedium
@@ -64,12 +92,25 @@ fun LoginScreen(viewModel: LoginViewModel,
             value = password,
             onValueChange = { password = it },
             label = { Text("Password") },
+            visualTransformation = if (passwordVisible) {
+                VisualTransformation.None
+            } else {
+                PasswordVisualTransformation()
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            trailingIcon = {
+                TextButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Text(if (passwordVisible) "Ocultar" else "Mostrar")
+                }
+            },
             modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Button (onClick = {
+            focusManager.clearFocus()
+            keyboardController?.hide()
             viewModel.login(email, password)
             },
             modifier = Modifier.fillMaxWidth()
@@ -81,10 +122,9 @@ fun LoginScreen(viewModel: LoginViewModel,
             is LoginState.Idle -> {}
             is LoginState.Loading -> CircularProgressIndicator()
             is LoginState.Success -> {}
-            is LoginState.Error -> Text("Error: ${(state as LoginState.Error).message}")
+            is LoginState.Error -> {}
 
         }
-
-
+      }
     }
 }
