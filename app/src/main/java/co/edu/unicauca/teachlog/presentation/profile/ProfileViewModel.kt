@@ -50,6 +50,7 @@ class ProfileViewModel(
                     it.copy(
                         eventPendingCount = status.pendingCount,
                         eventErrorCount = status.errorCount,
+                        eventLastSuccessfulSyncEpochMillis = status.lastSuccessfulSyncEpochMillis,
                     )
                 }
             }

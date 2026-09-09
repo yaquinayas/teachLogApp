@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.AlertDialog
@@ -31,10 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import co.edu.unicauca.teachlog.R
@@ -261,6 +267,7 @@ private fun PeriodDistributionSheet(
     onConfirm: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val listState = rememberLazyListState()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -270,6 +277,7 @@ private fun PeriodDistributionSheet(
                 .fillMaxWidth()
                 .fillMaxHeight()
                 .imePadding(),
+            state = listState,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -327,6 +335,8 @@ private fun DistributionEntryCard(
     onUpdateDuration: (Long) -> Unit,
     onSelectActivity: () -> Unit,
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     Card(Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -353,7 +363,7 @@ private fun DistributionEntryCard(
                         Text(entry.activity?.name ?: "Seleccionar actividad")
                     }
                 }
-                var durationText by remember(entry.id, entry.endedAt) {
+                var durationText by rememberSaveable(entry.id, entry.endedAt) {
                     mutableStateOf(Duration.between(entry.startedAt, entry.endedAt).toMinutes().toString())
                 }
                 OutlinedTextField(
@@ -365,7 +375,14 @@ private fun DistributionEntryCard(
                         }
                     },
                     label = { Text("Duración (minutos)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    }),
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {

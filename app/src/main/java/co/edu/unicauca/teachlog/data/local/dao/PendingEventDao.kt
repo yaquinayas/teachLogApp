@@ -65,10 +65,11 @@ interface PendingEventDao {
     suspend fun getByIds(ids: List<String>): List<PendingEventEntity>
 
     @Query(
-        "UPDATE pending_events SET syncState = 'SYNCED', lastError = NULL " +
+        "UPDATE pending_events SET syncState = 'SYNCED', lastAttemptAtEpochMillis = :syncedAt, " +
+            "lastError = NULL " +
             "WHERE id IN (:ids)"
     )
-    suspend fun markSynced(ids: List<String>)
+    suspend fun markSynced(ids: List<String>, syncedAt: Long = System.currentTimeMillis())
 
     @Query(
         "UPDATE pending_events SET syncState = 'ERROR', lastError = :reason " +

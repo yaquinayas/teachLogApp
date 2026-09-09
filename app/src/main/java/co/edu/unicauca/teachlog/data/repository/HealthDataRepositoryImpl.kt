@@ -3,7 +3,6 @@ package co.edu.unicauca.teachlog.data.repository
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.changes.DeletionChange
 import androidx.health.connect.client.changes.UpsertionChange
-import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
@@ -97,7 +96,6 @@ class HealthDataRepositoryImpl(
     }
 
     private fun mapUpsertion(dataType: String, change: UpsertionChange): HealthOperationDto? {
-        if (change.record.metadata.dataOrigin.packageName !in ALLOWED_ORIGINS) return null
         return when {
             dataType == HEART_RATE && change.record is HeartRateRecord ->
                 HealthConnectRecordMapper.heartRate(change.record as HeartRateRecord)
@@ -118,7 +116,7 @@ class HealthDataRepositoryImpl(
         if (currentState != null) dao.discardIncompleteInitialRead(teacherId, dataType)
         debugLog("$dataType: reservando token")
         val token = client.getChangesToken(
-            ChangesTokenRequest(setOf(recordClass), ALLOWED_DATA_ORIGINS)
+            ChangesTokenRequest(setOf(recordClass))
         )
         debugLog("$dataType: token reservado")
         dao.upsertState(newState(teacherId, dataType, token))
@@ -139,7 +137,6 @@ class HealthDataRepositoryImpl(
                     )
                 )
                 val operations = response.records
-                    .filter { it.metadata.dataOrigin.packageName in ALLOWED_ORIGINS }
                     .map { record -> outbox(teacherId, dataType, token, mapper(record)) }
                 if (operations.isNotEmpty()) dao.upsertOperations(operations)
                 count += operations.size
@@ -191,14 +188,9 @@ class HealthDataRepositoryImpl(
     private companion object {
         const val HEART_RATE = "HEART_RATE"
         const val STEPS = "STEPS"
-        const val HISTORY_DAYS = 30L
+        const val HISTORY_DAYS = 15L
         const val PAGE_SIZE = 1000
         val HEART_RATE_PERMISSION = HealthPermission.getReadPermission(HeartRateRecord::class)
         val STEPS_PERMISSION = HealthPermission.getReadPermission(StepsRecord::class)
-        val ALLOWED_ORIGINS = setOf(
-            "com.huami.watch.hmwatchmanager",
-            "com.xiaomi.wearable",
-        )
-        val ALLOWED_DATA_ORIGINS = ALLOWED_ORIGINS.mapTo(mutableSetOf(), ::DataOrigin)
     }
 }

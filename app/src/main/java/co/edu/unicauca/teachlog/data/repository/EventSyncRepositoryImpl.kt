@@ -23,6 +23,11 @@ class EventSyncRepositoryImpl(
             EventSyncLocalStatus(
                 pendingCount = events.count { it.syncState == "PENDING" },
                 errorCount = events.count { it.syncState == "ERROR" },
+                lastSuccessfulSyncEpochMillis = events
+                    .asSequence()
+                    .filter { it.syncState == "SYNCED" }
+                    .mapNotNull { it.lastAttemptAtEpochMillis }
+                    .maxOrNull(),
             )
         }
 
@@ -74,7 +79,7 @@ class EventSyncRepositoryImpl(
 
         database.withTransaction {
             if (syncedIds.isNotEmpty()) {
-                database.pendingEventDao().markSynced(syncedIds.toList())
+                database.pendingEventDao().markSynced(syncedIds.toList(), System.currentTimeMillis())
             }
             rejected.forEach { (id, reason) ->
                 database.pendingEventDao().markError(id, reason)
@@ -109,7 +114,7 @@ class EventSyncRepositoryImpl(
         }
 
         database.withTransaction {
-            database.pendingEventDao().markSynced(sentIds.toList())
+            database.pendingEventDao().markSynced(sentIds.toList(), System.currentTimeMillis())
             val editDraft = database.sessionEditDraftDao().getDraftByBatchId(batchId)
             val retrospectiveDraft = database.retrospectiveDraftDao().getDraftByBatchId(batchId)
             require((editDraft == null) != (retrospectiveDraft == null)) {

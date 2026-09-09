@@ -4,7 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -22,6 +27,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import co.edu.unicauca.teachlog.domain.model.ActivitySuggestion
 import co.edu.unicauca.teachlog.domain.model.ActivitySuggestionStatus
@@ -64,9 +74,17 @@ fun SuggestionContent(
     onClose: () -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<ActivitySuggestion?>(null) }
+    val formScrollState = rememberScrollState()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val descriptionFocusRequester = remember { FocusRequester() }
     if (state.mode == SuggestionMode.FORM) {
         Column(
-            Modifier.fillMaxSize().padding(24.dp),
+            Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(formScrollState)
+                .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
@@ -105,6 +123,10 @@ fun SuggestionContent(
                 value = state.name,
                 onValueChange = onNameChange,
                 label = { Text("Nombre") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(
+                    onNext = { descriptionFocusRequester.requestFocus() },
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
@@ -112,7 +134,12 @@ fun SuggestionContent(
                 onValueChange = onDescriptionChange,
                 label = { Text("Descripción opcional") },
                 minLines = 3,
-                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                }),
+                modifier = Modifier.fillMaxWidth().focusRequester(descriptionFocusRequester),
             )
             Button(
                 onClick = onSubmit,

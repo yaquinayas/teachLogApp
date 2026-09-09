@@ -9,6 +9,7 @@ data class ProfileState(
     val isLoggingOut: Boolean = false,
     val eventPendingCount: Int = 0,
     val eventErrorCount: Int = 0,
+    val eventLastSuccessfulSyncEpochMillis: Long? = null,
     val healthPendingCount: Int = 0,
     val healthBlockedCount: Int = 0,
     val message: String? = null,

@@ -22,6 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import co.edu.unicauca.teachlog.domain.model.OnboardingStatus
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun ProfileScreen(
@@ -63,22 +67,26 @@ fun ProfileContent(
                     null -> "No disponible"
                 }
             )
-            Text("Sincronización", style = MaterialTheme.typography.labelLarge)
+            Text("Sincronización de actividad", style = MaterialTheme.typography.labelLarge)
             Text(
                 syncStatusText(
-                    label = "Actividad docente",
                     pendingCount = state.eventPendingCount,
                     errorCount = state.eventErrorCount,
                 )
             )
             Text(
+                state.eventLastSuccessfulSyncEpochMillis?.let {
+                    "Última sincronización: ${formatSyncTime(it)}"
+                } ?: "Última sincronización: no disponible",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text("Datos de salud", style = MaterialTheme.typography.labelLarge)
+            Text(
                 syncStatusText(
-                    label = "Health Connect",
                     pendingCount = state.healthPendingCount,
                     errorCount = state.healthBlockedCount,
                 )
             )
-            Text("Datos de salud", style = MaterialTheme.typography.labelLarge)
             OutlinedButton(
                 onClick = onOpenHealthConnect,
                 modifier = Modifier.fillMaxWidth(),
@@ -110,7 +118,7 @@ fun ProfileContent(
     }
 }
 
-private fun syncStatusText(label: String, pendingCount: Int, errorCount: Int): String {
+private fun syncStatusText(pendingCount: Int, errorCount: Int): String {
     val details = buildList {
         if (pendingCount > 0) {
             add(if (pendingCount == 1) "1 pendiente de sincronizar" else "$pendingCount pendientes de sincronizar")
@@ -119,5 +127,10 @@ private fun syncStatusText(label: String, pendingCount: Int, errorCount: Int): S
             add(if (errorCount == 1) "1 requiere revisión" else "$errorCount requieren revisión")
         }
     }
-    return if (details.isEmpty()) "$label: sin pendientes" else "$label: ${details.joinToString(" · ")}"
+    return if (details.isEmpty()) "Sin registros pendientes" else details.joinToString(" · ")
 }
+
+private fun formatSyncTime(epochMillis: Long): String =
+    DateTimeFormatter.ofPattern("dd/MM/yyyy hh:mm a", Locale.US)
+        .withZone(ZoneId.systemDefault())
+        .format(Instant.ofEpochMilli(epochMillis))

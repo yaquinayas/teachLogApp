@@ -10,14 +10,8 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 
 
-object ApiClient {//http://10.0.2.2
-    private const val BASE_URL = "http://10.0.2.2"
-    private const val PORT_FORM = "8081"
-    private const val PORT_AUTH = "8080"
-    private const val PORT_TRACKING = "8082"
+object ApiClient {
     lateinit var tokenStore : TokenDataStore
-
-    private fun getBaseUrl(): String = "http://${BuildConfig.LOCAL_SERVICES_HOST}"
 
 
     fun init(tokenDataStore: TokenDataStore){
@@ -66,8 +60,8 @@ object ApiClient {//http://10.0.2.2
 
 
     val authRetrofit: Retrofit by lazy {
-        Retrofit.Builder()//cambiar getBaseUrl por baseURL
-            .baseUrl(getBaseUrl()+":"+PORT_AUTH+"/")
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.AUTH_BASE_URL)
             .client(publicClient)
             .addConverterFactory(
                 json.asConverterFactory("application/json".toMediaType())
@@ -77,7 +71,7 @@ object ApiClient {//http://10.0.2.2
 
     val formsRetrofit: Retrofit by lazy {
         Retrofit.Builder()
-            .baseUrl(getBaseUrl()+":"+PORT_FORM+"/")
+            .baseUrl(BuildConfig.FORMS_BASE_URL)
             .client(authenticatedClient)
             .addConverterFactory(
                 json.asConverterFactory("application/json".toMediaType())
@@ -87,7 +81,7 @@ object ApiClient {//http://10.0.2.2
 
     val trackingRetrofit: Retrofit by lazy {
         Retrofit.Builder()
-            .baseUrl(getBaseUrl()+":"+PORT_TRACKING+"/")
+            .baseUrl(BuildConfig.TRACKING_BASE_URL)
             .client(authenticatedClient)
             .addConverterFactory(
                 json.asConverterFactory("application/json".toMediaType())

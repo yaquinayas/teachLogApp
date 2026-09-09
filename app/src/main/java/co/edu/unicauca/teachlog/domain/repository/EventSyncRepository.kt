@@ -12,6 +12,7 @@ data class EventSyncResult(
 data class EventSyncLocalStatus(
     val pendingCount: Int = 0,
     val errorCount: Int = 0,
+    val lastSuccessfulSyncEpochMillis: Long? = null,
 )
 
 interface EventSyncRepository {

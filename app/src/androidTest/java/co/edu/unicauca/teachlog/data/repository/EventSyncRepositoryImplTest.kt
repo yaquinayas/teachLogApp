@@ -58,6 +58,7 @@ class EventSyncRepositoryImplTest {
         assertEquals(1, result.syncedCount)
         assertEquals(1, result.errorCount)
         assertEquals("SYNCED", stored.getValue(pending[0].id).syncState)
+        assertEquals(true, stored.getValue(pending[0].id).lastAttemptAtEpochMillis != null)
         assertEquals("ERROR", stored.getValue(pending[1].id).syncState)
         assertEquals("invalid transition", stored.getValue(pending[1].id).lastError)
     }
@@ -88,6 +89,7 @@ class EventSyncRepositoryImplTest {
         assertEquals(eventIds.size, result.syncedCount)
         assertEquals(0, result.pendingCount)
         assertEquals(listOf("SYNCED", "SYNCED"), stored.map { it.syncState })
+        assertEquals(true, stored.all { it.lastAttemptAtEpochMillis != null })
     }
 
     @Test

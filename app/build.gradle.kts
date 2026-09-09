@@ -9,6 +9,8 @@ android {
     namespace = "co.edu.unicauca.teachlog"
     compileSdk = 37
 
+    flavorDimensions += "environment"
+
     defaultConfig {
         applicationId = "co.edu.unicauca.teachlog"
         minSdk = 28
@@ -17,19 +19,51 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Selecciona un único host local comentando una línea y descomentando la otra.
-        //val selectedLocalServicesHost = "10.0.2.2" // Emulador Android
-         //val selectedLocalServicesHost = "192.168.80.210" // Dispositivo físico en la red local
-        val selectedLocalServicesHost = "192.168.1.5"
-        val localServicesHost = providers.gradleProperty("LOCAL_SERVICES_HOST")
-            .orElse(selectedLocalServicesHost)
-            .get()
-        buildConfigField("String", "LOCAL_SERVICES_HOST", "\"$localServicesHost\"")
+    }
 
-        val wearableBaseUrl = providers.gradleProperty("WEARABLE_BASE_URL")
-            .orElse("http://$localServicesHost:8084/")
-            .get()
-        buildConfigField("String", "WEARABLE_BASE_URL", "\"$wearableBaseUrl\"")
+    productFlavors {
+        create("dev") {
+            dimension = "environment"
+            val localServicesHost = providers.gradleProperty("LOCAL_SERVICES_HOST")
+                .orElse("192.168.1.5")
+                .get()
+            val wearableBaseUrl = providers.gradleProperty("WEARABLE_BASE_URL")
+                .orElse("http://$localServicesHost:8084/")
+                .get()
+
+            buildConfigField("String", "ENVIRONMENT", "\"DEV\"")
+            buildConfigField("String", "LOCAL_SERVICES_HOST", "\"$localServicesHost\"")
+            buildConfigField("String", "AUTH_BASE_URL", "\"http://$localServicesHost:8080/\"")
+            buildConfigField("String", "FORMS_BASE_URL", "\"http://$localServicesHost:8081/\"")
+            buildConfigField("String", "TRACKING_BASE_URL", "\"http://$localServicesHost:8082/\"")
+            buildConfigField("String", "WEARABLE_BASE_URL", "\"$wearableBaseUrl\"")
+        }
+
+        create("prod") {
+            dimension = "environment"
+            buildConfigField("String", "ENVIRONMENT", "\"PROD\"")
+            buildConfigField("String", "LOCAL_SERVICES_HOST", "\"\"")
+            buildConfigField(
+                "String",
+                "AUTH_BASE_URL",
+                "\"https://authservice-345918349432.us-central1.run.app/\"",
+            )
+            buildConfigField(
+                "String",
+                "FORMS_BASE_URL",
+                "\"https://formservice-345918349432.europe-west1.run.app/\"",
+            )
+            buildConfigField(
+                "String",
+                "TRACKING_BASE_URL",
+                "\"https://v2-activitytrack-345918349432.us-central1.run.app/\"",
+            )
+            buildConfigField(
+                "String",
+                "WEARABLE_BASE_URL",
+                "\"https://wearableservice-345918349432.us-central1.run.app/\"",
+            )
+        }
     }
 
     buildTypes {
@@ -39,6 +73,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
