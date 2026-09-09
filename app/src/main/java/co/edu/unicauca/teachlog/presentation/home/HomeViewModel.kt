@@ -15,6 +15,7 @@ import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
 import co.edu.unicauca.teachlog.domain.repository.SessionEditDraftRepository
 import co.edu.unicauca.teachlog.domain.repository.SessionDiscardResult
 import co.edu.unicauca.teachlog.domain.repository.TeachingContextRepository
+import co.edu.unicauca.teachlog.presentation.sessioneditor.MIN_DISTRIBUTABLE_DURATION
 import java.time.Clock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -356,11 +357,11 @@ class HomeViewModel(
     fun splitPeriod(periodId: java.util.UUID) {
         val draft = _state.value.editDraft ?: return
         val period = draft.periods.singleOrNull { it.id == periodId } ?: return
-        val durationSeconds = java.time.Duration.between(period.startedAt, period.endedAt).seconds
-        if (durationSeconds < 2) return
+        val duration = java.time.Duration.between(period.startedAt, period.endedAt)
+        if (duration < MIN_DISTRIBUTABLE_DURATION) return
         val updated = draft.splitPeriod(
             periodId = periodId,
-            splitAt = period.startedAt.plusSeconds(durationSeconds / 2),
+            splitAt = period.startedAt.plusSeconds(duration.seconds / 2),
         )
         updateDraft(updated)
     }

@@ -56,6 +56,15 @@ class PeriodDistributionStateTest {
         assertEquals(2, result.toPeriods().size)
     }
 
+    @Test
+    fun lessThanOneCompleteMinuteRemainingCannotCreateAnotherEntry() {
+        val result = PeriodDistributionState.from(
+            period("13:00:00", "13:02:30", originalActivity)
+        ).updateLastDuration(2)
+
+        assertFalse(result.canAdd)
+    }
+
     private fun period(start: String, end: String, activity: ActivityReference) =
         DraftActivityPeriod(
             id = UUID.randomUUID(),

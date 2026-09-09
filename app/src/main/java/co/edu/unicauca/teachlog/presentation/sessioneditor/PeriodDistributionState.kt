@@ -6,6 +6,9 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
+internal val MIN_DISTRIBUTABLE_DURATION: Duration = Duration.ofMinutes(2)
+private val MIN_DISTRIBUTION_ENTRY_DURATION: Duration = Duration.ofMinutes(1)
+
 data class PeriodDistributionEntry(
     val id: UUID,
     val activity: ActivityReference?,
@@ -24,7 +27,7 @@ data class PeriodDistributionState(
         get() = Duration.between(entries.last().endedAt, originalEndedAt)
 
     val canAdd: Boolean
-        get() = remaining > Duration.ZERO
+        get() = remaining >= MIN_DISTRIBUTION_ENTRY_DURATION
 
     val canConfirm: Boolean
         get() = remaining.isZero && entries.all { it.activity != null }

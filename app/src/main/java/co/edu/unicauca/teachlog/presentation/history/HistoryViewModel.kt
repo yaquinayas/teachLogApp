@@ -11,6 +11,7 @@ import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
 import co.edu.unicauca.teachlog.domain.repository.SessionEditDraftRepository
 import co.edu.unicauca.teachlog.domain.repository.SessionTimeOverlapException
 import co.edu.unicauca.teachlog.presentation.sessioneditor.PeriodDistributionState
+import co.edu.unicauca.teachlog.presentation.sessioneditor.MIN_DISTRIBUTABLE_DURATION
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -162,6 +163,7 @@ class HistoryViewModel(
 
     fun openPeriodDistribution(periodId: UUID) {
         val period = _state.value.editorDraft?.periods?.singleOrNull { it.id == periodId } ?: return
+        if (Duration.between(period.startedAt, period.endedAt) < MIN_DISTRIBUTABLE_DURATION) return
         _state.update {
             it.copy(
                 periodDistribution = PeriodDistributionState.from(period),
@@ -226,8 +228,10 @@ class HistoryViewModel(
     fun splitPeriod(periodId: UUID) {
         val draft = _state.value.editorDraft ?: return
         val period = draft.periods.single { it.id == periodId }
-        val seconds = Duration.between(period.startedAt, period.endedAt).seconds
-        if (seconds >= 2) updateDraft(draft.splitPeriod(periodId, period.startedAt.plusSeconds(seconds / 2)))
+        val duration = Duration.between(period.startedAt, period.endedAt)
+        if (duration >= MIN_DISTRIBUTABLE_DURATION) {
+            updateDraft(draft.splitPeriod(periodId, period.startedAt.plusSeconds(duration.seconds / 2)))
+        }
     }
 
     fun updatePeriodTime(periodId: UUID, startedAt: Instant, endedAt: Instant) {

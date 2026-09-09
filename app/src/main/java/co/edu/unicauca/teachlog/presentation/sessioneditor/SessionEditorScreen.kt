@@ -240,7 +240,8 @@ private fun HistoricalPeriodCard(
             Text("Duración: ${formatDuration(Duration.between(period.startedAt, period.endedAt))}")
             Button(
                 onClick = { onOpenDistribution(period.id) },
-                enabled = period.activity != null,
+                enabled = period.activity != null &&
+                    Duration.between(period.startedAt, period.endedAt) >= MIN_DISTRIBUTABLE_DURATION,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Distribuir este periodo") }
         }
@@ -403,6 +404,8 @@ private fun PeriodCard(
             }
             OutlinedButton(
                 onClick = { onSplit(period.id) },
+                enabled = Duration.between(period.startedAt, period.endedAt) >=
+                    MIN_DISTRIBUTABLE_DURATION,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                     Text("Dividir en dos")

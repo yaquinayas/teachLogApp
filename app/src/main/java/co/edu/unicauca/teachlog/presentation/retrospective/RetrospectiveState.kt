@@ -20,6 +20,8 @@ data class RetrospectiveActivityEntry(
     fun endedAt(): LocalDateTime? = durationMinutesValue()?.let { minutes ->
         runCatching { startedAt.plusMinutes(minutes) }.getOrNull()
     }
+
+    fun canAddAnotherActivity(): Boolean = (durationMinutesValue() ?: 0) >= 2
 }
 
 data class RetrospectiveState(

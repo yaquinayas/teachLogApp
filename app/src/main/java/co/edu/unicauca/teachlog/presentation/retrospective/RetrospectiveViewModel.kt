@@ -183,6 +183,10 @@ class RetrospectiveViewModel(
     fun addActivity() {
         val state = _state.value
         val end = validateCurrentEntry(state) ?: return
+        if (!state.entries.last().canAddAnotherActivity()) {
+            _state.update { it.copy(message = "Se requieren al menos 2 minutos para agregar otra actividad.") }
+            return
+        }
         _state.update {
             it.copy(
                 entries = it.entries + RetrospectiveActivityEntry(startedAt = end),

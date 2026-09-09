@@ -19,8 +19,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Selecciona un único host local comentando una línea y descomentando la otra.
         //val selectedLocalServicesHost = "10.0.2.2" // Emulador Android
-         val selectedLocalServicesHost = "192.168.80.210" // Dispositivo físico en la red local
-
+         //val selectedLocalServicesHost = "192.168.80.210" // Dispositivo físico en la red local
+        val selectedLocalServicesHost = "192.168.1.5"
         val localServicesHost = providers.gradleProperty("LOCAL_SERVICES_HOST")
             .orElse(selectedLocalServicesHost)
             .get()

@@ -304,7 +304,11 @@ internal fun RetrospectiveActivities(
             item { Text("Hora final del bloque: ${formatDateTime(end)}") }
         }
         item {
-            OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = onAdd,
+                enabled = state.entries.lastOrNull()?.canAddAnotherActivity() == true,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text("Agregar otra actividad")
             }
         }
