@@ -13,15 +13,15 @@ import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
     primary = Purple80,
-    onPrimary = Color(0xFF381E72),
+    onPrimary = Color(0xFF21005D),
     primaryContainer = Color(0xFF4F378B),
     onPrimaryContainer = Color(0xFFEADDFF),
     secondary = PurpleGrey80,
-    onSecondary = Color(0xFF332D41),
+    onSecondary = Color(0xFF1D192B),
     secondaryContainer = Color(0xFF4A4458),
     onSecondaryContainer = Color(0xFFE8DEF8),
     tertiary = Pink80,
-    onTertiary = Color(0xFF492532),
+    onTertiary = Color(0xFF31111D),
     background = Color(0xFF1C1B1F),
     onBackground = Color(0xFFE6E1E5),
     surface = Color(0xFF1C1B1F),
