@@ -11,7 +11,9 @@ import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionSummaryDto
 import co.edu.unicauca.teachlog.data.remote.dto.AcademicGroupDto
 import co.edu.unicauca.teachlog.data.remote.dto.ActivitySessionPeriodDto
 import co.edu.unicauca.teachlog.data.remote.dto.CourseDto
+import co.edu.unicauca.teachlog.data.remote.dto.StoredActivityEventDto
 import co.edu.unicauca.teachlog.domain.model.ActivityReference
+import co.edu.unicauca.teachlog.domain.model.classification
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -24,6 +26,7 @@ import org.junit.runner.RunWith
 import retrofit2.Response
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import co.edu.unicauca.teachlog.domain.model.SessionSyncState
 
 @RunWith(AndroidJUnit4::class)
@@ -123,6 +126,34 @@ class SessionHistoryRepositoryImplTest {
         assertEquals(SessionSyncState.SYNCED, synchronized.syncStates[session.id])
     }
 
+    @Test
+    fun completedSessionClosesItsOpenPauseDuringImport() = runBlocking {
+        val sessionId = UUID.randomUUID().toString()
+        val remote = detail(sessionId, version = 5).copy(
+            segments = listOf(
+                ActivitySegmentDto(
+                    id = UUID.randomUUID().toString(),
+                    activity_definition_id = UUID.randomUUID().toString(),
+                    activity_name = "Remota",
+                    started_at = "2026-08-17T13:00:00Z",
+                    ended_at = "2026-08-17T13:45:00Z",
+                )
+            ),
+            events = listOf(
+                storedEvent("SessionPaused", "2026-08-17T13:45:00Z", 1),
+                storedEvent("SessionCompleted", "2026-08-17T14:00:00Z", 2),
+            ),
+        )
+
+        val session = SessionHistoryRepositoryImpl(database, FakeApi(listOf(remote)))
+            .loadPage(TEACHER_ID, 0)
+            .sessions
+            .single()
+
+        assertEquals(Instant.parse("2026-08-17T14:00:00Z"), session.pauses.single().endedAt)
+        assertEquals(true, session.classification().unclassifiedIntervals.isEmpty())
+    }
+
     private class FakeApi(
         private val details: List<ActivitySessionDetailDto>,
     ) : ActivitySessionsApi {
@@ -157,6 +188,16 @@ class SessionHistoryRepositoryImplTest {
 
     private companion object {
         const val TEACHER_ID = "11111111-1111-4111-8111-111111111111"
+
+        fun storedEvent(type: String, occurredAt: String, sequence: Long) =
+            StoredActivityEventDto(
+                id = UUID.randomUUID().toString(),
+                device_id = UUID.randomUUID().toString(),
+                sequence_number = sequence,
+                event_type = type,
+                occurred_at = occurredAt,
+                payload = JsonObject(emptyMap()),
+            )
 
         fun detail(id: String, version: Long) = ActivitySessionDetailDto(
             id = id,

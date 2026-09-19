@@ -160,6 +160,14 @@ class SessionHistoryRepositoryImpl(
                     )
                     startedAt = null
                 }
+                "SessionCompleted", "SessionCancelled" -> startedAt?.let { start ->
+                    result += SessionPauseEntity(
+                        sessionId = remote.id,
+                        startedAtEpochMillis = start,
+                        endedAtEpochMillis = Instant.parse(event.occurred_at).toEpochMilli(),
+                    )
+                    startedAt = null
+                }
             }
         }
         startedAt?.let { result += SessionPauseEntity(remote.id, it, null) }
