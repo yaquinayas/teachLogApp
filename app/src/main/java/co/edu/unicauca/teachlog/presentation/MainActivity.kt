@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.lifecycleScope
@@ -29,9 +30,12 @@ import kotlinx.coroutines.launch
 
 
 class MainActivity : ComponentActivity() {
+    private val openRetrospective = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
 
         super.onCreate(savedInstanceState)
+        openRetrospective.value = intent.getBooleanExtra(EXTRA_OPEN_RETROSPECTIVE, false)
         enableEdgeToEdge()
 
 
@@ -51,11 +55,24 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    AppNavGraph(viewModel)
+                    AppNavGraph(
+                        viewModel = viewModel,
+                        openRetrospective = openRetrospective.value,
+                        onRetrospectiveOpened = { openRetrospective.value = false },
+                    )
                 }
             }
         }
 
 
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        openRetrospective.value = intent.getBooleanExtra(EXTRA_OPEN_RETROSPECTIVE, false)
+    }
+
+    companion object {
+        const val EXTRA_OPEN_RETROSPECTIVE = "open_retrospective"
     }
 }

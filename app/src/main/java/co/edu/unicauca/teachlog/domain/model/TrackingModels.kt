@@ -28,6 +28,7 @@ data class ActivityTaxonomyReference(
     val id: UUID,
     val code: String,
     val name: String,
+    val sortOrder: Int? = null,
 )
 
 data class ActivityReference(

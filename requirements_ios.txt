@@ -1719,3 +1719,31 @@ Además, iOS aún tiene brechas funcionales explícitas frente a Android en
 retrospectivo, conflictos/cambio de rango completamente integrado, sugerencias,
 Perfil, background sync y salud. Estas brechas ya pertenecen a S08–S12 y no deben
 marcarse como comportamiento implementado hasta validar el repositorio iOS real.
+
+Requisito futuro iOS — Recordatorio diario de actividades
+---------------------------------------------------------
+
+iOS deberá replicar el alcance funcional del MVP Android:
+
+- Configuración en Perfil, desactivada por defecto y asociada localmente al usuario.
+- Interruptor de activación y selección de una hora local.
+- Solicitud contextual de autorización de notificaciones al activar la opción.
+- En la hora configurada, comprobar los registros locales del día calendario.
+- Una sesión no cancelada que se solape con el día, incluida una sesión activa o
+  pendiente de sincronización, impedirá mostrar el recordatorio.
+- Si no existen registros, mostrar una notificación local cuyo destino abra
+  “Registrar actividad pasada”.
+- La notificación solicitará sonido y presentación visible. La vibración y otros
+  indicadores dependerán de las capacidades y configuración administradas por iOS.
+- Reprogramar al cambiar la hora y cancelar la programación al cerrar sesión.
+- Si la hora ya pasó, programar la próxima comprobación para el día siguiente.
+- No consultar HealthKit ni depender de red para decidir si corresponde notificar.
+- Comunicar que el sistema operativo puede retrasar la entrega.
+
+La implementación iOS deberá usar el mecanismo nativo de notificaciones locales
+(`UNUserNotificationCenter`) y recalcular la condición con los datos persistidos
+por la aplicación antes de presentar el recordatorio. La configuración no se
+sincroniza con backend en este MVP.
+
+Fuera del alcance inicial: días de semana configurables, múltiples horarios,
+calendarios laborales y sincronización de preferencias entre dispositivos.

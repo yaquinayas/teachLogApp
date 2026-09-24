@@ -35,6 +35,7 @@ data class RetrospectiveState(
     val isRefreshingContexts: Boolean = false,
     val isSelectorOpen: Boolean = false,
     val activities: List<ActivityDefinition> = emptyList(),
+    val selectedActivity: ActivityDefinition? = null,
     val search: String = "",
     val isLoadingActivities: Boolean = false,
     val isRefreshingActivities: Boolean = false,

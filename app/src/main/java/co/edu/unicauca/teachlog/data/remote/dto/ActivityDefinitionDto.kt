@@ -19,6 +19,7 @@ data class ActivityTaxonomyDto(
     val id: String,
     val code: String,
     val name: String,
+    val sort_order: Int? = null,
 )
 
 @Serializable

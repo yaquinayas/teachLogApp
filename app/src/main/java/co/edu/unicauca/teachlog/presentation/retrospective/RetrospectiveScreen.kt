@@ -61,6 +61,9 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import co.edu.unicauca.teachlog.R
+import co.edu.unicauca.teachlog.presentation.activityselector.ActivitySelectorSheet
+import co.edu.unicauca.teachlog.presentation.home.HomeState
+import co.edu.unicauca.teachlog.presentation.home.SelectorPurpose
 
 @Composable
 fun RetrospectiveScreen(
@@ -94,11 +97,12 @@ fun RetrospectiveScreen(
     }
 
     if (state.isSelectorOpen) {
-        ActivityDialog(
+        RetrospectiveActivitySelector(
             state = state,
             onDismiss = viewModel::closeSelector,
             onSearch = viewModel::updateSearch,
             onSelect = viewModel::selectActivity,
+            onConfirm = viewModel::confirmActivitySelection,
             onSuggestActivity = {
                 viewModel.closeSelector()
                 onSuggestActivity()
@@ -444,49 +448,31 @@ private fun ClockTimeDialog(
 }
 
 @Composable
-internal fun ActivityDialog(
+internal fun RetrospectiveActivitySelector(
     state: RetrospectiveState,
     onDismiss: () -> Unit,
     onSearch: (String) -> Unit,
     onSelect: (co.edu.unicauca.teachlog.domain.model.ActivityDefinition) -> Unit,
+    onConfirm: () -> Unit,
     onSuggestActivity: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Seleccionar actividad") },
-        text = {
-            Column {
-                OutlinedTextField(state.search, onSearch, label = { Text("Buscar") })
-                if (state.isRefreshingActivities) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Text("Actualizando actividades…")
-                    }
-                }
-                if (state.isLoadingActivities && state.activities.isEmpty()) {
-                    Text("Cargando actividades…")
-                }
-                if (state.activities.isNotEmpty()) {
-                    LazyColumn {
-                        items(state.activities, key = { it.id }) { activity ->
-                            Text(
-                                activity.name,
-                                Modifier.fillMaxWidth().clickable { onSelect(activity) }.padding(12.dp),
-                            )
-                        }
-                    }
-                }
-                TextButton(onClick = onSuggestActivity) { Text("Sugerir una actividad") }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+    ActivitySelectorSheet(
+        state = HomeState(
+            isInitializing = false,
+            isSelectorOpen = true,
+            selectorPurpose = SelectorPurpose.ASSIGN_EDITOR_PERIOD,
+            search = state.search,
+            activities = state.activities,
+            selectedActivity = state.selectedActivity,
+            isLoadingActivities = state.isLoadingActivities,
+            isLoadingMore = state.isRefreshingActivities,
+        ),
+        onDismiss = onDismiss,
+        onSearchChange = onSearch,
+        onSelect = onSelect,
+        onLoadMore = {},
+        onConfirm = onConfirm,
+        onSuggestActivity = onSuggestActivity,
     )
 }
 

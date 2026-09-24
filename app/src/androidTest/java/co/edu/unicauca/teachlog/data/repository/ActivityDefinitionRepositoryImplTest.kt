@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import co.edu.unicauca.teachlog.data.local.TeachLogDatabase
 import co.edu.unicauca.teachlog.data.remote.api.ActivityDefinitionsApi
 import co.edu.unicauca.teachlog.data.remote.dto.ActivityDefinitionDto
+import co.edu.unicauca.teachlog.data.remote.dto.ActivityTaxonomyDto
 import co.edu.unicauca.teachlog.data.remote.dto.ContextualActivityDefinitionsPageDto
 import java.io.IOException
 import java.time.Clock
@@ -66,6 +67,7 @@ class ActivityDefinitionRepositoryImplTest {
         )
 
         assertEquals(listOf("Planeación"), cached.map { it.name })
+        assertEquals(3, cached.single().category?.sortOrder)
         assertNull(api.lastTeachingContextId)
         assertEquals(
             Instant.parse("2026-08-17T13:00:00Z").toEpochMilli(),
@@ -173,6 +175,12 @@ class ActivityDefinitionRepositoryImplTest {
             description = null,
             active = true,
             updated_at = "2026-08-17T12:00:00Z",
+            category = ActivityTaxonomyDto(
+                id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                code = "DEVELOPMENT",
+                name = "Desarrollo",
+                sort_order = 3,
+            ),
         )
     }
 }

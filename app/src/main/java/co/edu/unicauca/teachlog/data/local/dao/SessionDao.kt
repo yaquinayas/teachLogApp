@@ -55,6 +55,17 @@ interface SessionDao {
     @Query("SELECT COUNT(*) FROM sessions WHERE teacherId = :teacherId")
     suspend fun countByTeacher(teacherId: String): Int
 
+    @Query(
+        "SELECT COUNT(*) FROM sessions WHERE teacherId = :teacherId " +
+            "AND state != 'CANCELLED' AND startedAtEpochMillis < :dayEndEpochMillis " +
+            "AND (endedAtEpochMillis IS NULL OR endedAtEpochMillis > :dayStartEpochMillis)"
+    )
+    suspend fun countOverlappingDay(
+        teacherId: String,
+        dayStartEpochMillis: Long,
+        dayEndEpochMillis: Long,
+    ): Int
+
     @Transaction
     @Query(
         "SELECT * FROM sessions " +

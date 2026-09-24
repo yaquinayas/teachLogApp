@@ -1140,3 +1140,37 @@ Después:
 4.  Implementación en Jetpack Compose.
 5.  Comparación de screenshots reales contra el diseño.
 6.  Ajustes visuales y funcionales.
+
+27. Recordatorio diario de actividades — Android MVP
+
+La aplicación permitirá configurar desde Perfil un recordatorio diario para los
+días en los que el docente no haya registrado actividades.
+
+Alcance:
+
+- El recordatorio estará desactivado por defecto.
+- El docente podrá activarlo, desactivarlo y seleccionar una hora local.
+- Android solicitará el permiso de notificaciones de forma contextual al activar
+  la opción en Android 13 o superior.
+- A la hora configurada se consultará exclusivamente la base de datos local.
+- Se considerará que existe registro cuando una sesión no cancelada se solape con
+  el día calendario local. Esto incluye sesiones activas y registros pendientes de
+  sincronización.
+- Si no existe un registro, se mostrará una notificación que abrirá directamente
+  el flujo “Registrar actividad pasada”.
+- La notificación solicitará sonido y vibración con importancia alta. También
+  solicitará el LED de notificaciones cuando el dispositivo y su configuración
+  del sistema lo permitan. El texto completo estará disponible al expandirla.
+- Al cambiar la hora se reemplazará la programación anterior.
+- Si la hora ya pasó, la siguiente comprobación se programará para el día siguiente.
+- Al cerrar sesión se cancelará la programación del usuario, conservando su
+  preferencia local para un posible inicio de sesión posterior en el mismo dispositivo.
+- La configuración será local y estará separada por identificador de docente. No
+  se sincronizará con backend ni sobrevivirá necesariamente a una reinstalación.
+- Se utilizará WorkManager. La entrega podrá retrasarse por las políticas de ahorro
+  de batería de Android, por lo que la hora se interpreta como aproximada.
+- Health Connect no se utilizará para decidir si existió actividad docente.
+
+Fuera del MVP: selección de días de la semana, varios recordatorios diarios,
+calendarios laborales, hora exacta mediante alarmas y sincronización de preferencias
+entre dispositivos.

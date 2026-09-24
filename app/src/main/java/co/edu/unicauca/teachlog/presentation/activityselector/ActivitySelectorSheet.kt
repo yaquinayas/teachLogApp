@@ -1,6 +1,5 @@
 package co.edu.unicauca.teachlog.presentation.activityselector
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +16,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -63,18 +61,34 @@ fun ActivitySelectorSheet(
                     .padding(vertical = 12.dp),
             )
 
-            LazyColumn(modifier = Modifier.weight(1f)) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 if (state.search.isBlank() && state.recentActivities.isNotEmpty()) {
                     item { Text("Recientes", style = MaterialTheme.typography.titleMedium) }
-                    items(state.recentActivities, key = { "recent-${it.id}" }) { activity ->
-                        ActivityRow(activity, state.selectedActivity?.id == activity.id, onSelect)
+                    items(
+                        state.recentActivities.groupedByCategory(),
+                        key = { "recent-${it.categoryId}" },
+                    ) { group ->
+                        ActivityCategorySection(
+                            group = group,
+                            selectedActivityId = state.selectedActivity?.id,
+                            showSelection = true,
+                            onSelect = onSelect,
+                        )
                     }
                     item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
                 }
 
                 item { Text("Todas", style = MaterialTheme.typography.titleMedium) }
-                items(state.activities, key = { it.id }) { activity ->
-                    ActivityRow(activity, state.selectedActivity?.id == activity.id, onSelect)
+                items(state.activities.groupedByCategory(), key = { "category-${it.categoryId}" }) { group ->
+                    ActivityCategorySection(
+                        group = group,
+                        selectedActivityId = state.selectedActivity?.id,
+                        showSelection = true,
+                        onSelect = onSelect,
+                    )
                 }
                 if (state.isLoadingActivities || state.isLoadingMore) {
                     item {
@@ -114,29 +128,6 @@ fun ActivitySelectorSheet(
                 onClick = onSuggestActivity,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Sugerir una actividad") }
-        }
-    }
-}
-
-@Composable
-private fun ActivityRow(
-    activity: ActivityDefinition,
-    selected: Boolean,
-    onSelect: (ActivityDefinition) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onSelect(activity) }
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = { onSelect(activity) })
-        Column(Modifier.padding(start = 8.dp)) {
-            Text(activity.name)
-            activity.description?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall)
-            }
         }
     }
 }

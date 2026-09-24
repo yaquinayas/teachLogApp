@@ -12,6 +12,9 @@ data class ProfileState(
     val eventLastSuccessfulSyncEpochMillis: Long? = null,
     val healthPendingCount: Int = 0,
     val healthBlockedCount: Int = 0,
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 18,
+    val reminderMinute: Int = 0,
     val message: String? = null,
 ) {
     val hasSyncAttention: Boolean

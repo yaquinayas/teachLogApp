@@ -13,6 +13,7 @@ import co.edu.unicauca.teachlog.core.auth.JwtClaimsReader
 import co.edu.unicauca.teachlog.core.datastore.OnboardingDataStore
 import co.edu.unicauca.teachlog.core.datastore.HealthConnectDataStore
 import co.edu.unicauca.teachlog.core.datastore.TokenDataStore
+import co.edu.unicauca.teachlog.core.datastore.ReminderDataStore
 import co.edu.unicauca.teachlog.core.network.ServiceFactory
 import co.edu.unicauca.teachlog.data.repository.FormsRepositoryImpl
 import co.edu.unicauca.teachlog.data.local.DatabaseFactory
@@ -25,6 +26,7 @@ import co.edu.unicauca.teachlog.data.repository.RetrospectiveDraftRepositoryImpl
 import co.edu.unicauca.teachlog.data.repository.SessionHistoryRepositoryImpl
 import co.edu.unicauca.teachlog.data.sync.WorkManagerEventSyncScheduler
 import co.edu.unicauca.teachlog.data.sync.WorkManagerHealthSyncScheduler
+import co.edu.unicauca.teachlog.data.reminder.WorkManagerDailyReminderScheduler
 import co.edu.unicauca.teachlog.data.repository.OnboardingRepositoryImpl
 import co.edu.unicauca.teachlog.domain.usecase.CompleteOnboardingUseCase
 import co.edu.unicauca.teachlog.domain.usecase.GetTodayFormUseCase
@@ -52,7 +54,11 @@ import co.edu.unicauca.teachlog.presentation.health.HealthConnectViewModel
 
 
 @Composable
-fun AppNavGraph(viewModel: LoginViewModel){
+fun AppNavGraph(
+    viewModel: LoginViewModel,
+    openRetrospective: Boolean = false,
+    onRetrospectiveOpened: () -> Unit = {},
+){
     val navController = rememberNavController()
     val context = LocalContext.current.applicationContext
     val tokenStore = remember { TokenDataStore(context) }
@@ -228,6 +234,8 @@ fun AppNavGraph(viewModel: LoginViewModel){
                     healthSyncStatusRepository = HealthSyncStatusRepositoryImpl(database),
                     eventSyncScheduler = WorkManagerEventSyncScheduler(context),
                     healthSyncScheduler = WorkManagerHealthSyncScheduler(context),
+                    reminderDataStore = ReminderDataStore(context),
+                    reminderScheduler = WorkManagerDailyReminderScheduler(context),
                 )
             }
             val healthConnectViewModel = remember {
@@ -264,6 +272,8 @@ fun AppNavGraph(viewModel: LoginViewModel){
                 healthConnectViewModel,
                 suggestionViewModel,
                 onCompleteOnboarding = { navController.navigate(Routes.ONBOARDING) },
+                openRetrospective = openRetrospective,
+                onRetrospectiveOpened = onRetrospectiveOpened,
                 onLoggedOut = {
                     navController.navigate(Routes.LOGIN) {
                         popUpTo(Routes.HOME) { inclusive = true }

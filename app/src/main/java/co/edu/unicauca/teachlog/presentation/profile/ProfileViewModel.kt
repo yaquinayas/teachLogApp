@@ -8,6 +8,8 @@ import co.edu.unicauca.teachlog.domain.repository.EventSyncScheduler
 import co.edu.unicauca.teachlog.domain.repository.EventSyncRepository
 import co.edu.unicauca.teachlog.domain.repository.HealthSyncScheduler
 import co.edu.unicauca.teachlog.domain.repository.HealthSyncStatusRepository
+import co.edu.unicauca.teachlog.core.datastore.ReminderDataStore
+import co.edu.unicauca.teachlog.domain.repository.DailyReminderScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -21,6 +23,8 @@ class ProfileViewModel(
     private val healthSyncStatusRepository: HealthSyncStatusRepository,
     private val eventSyncScheduler: EventSyncScheduler,
     private val healthSyncScheduler: HealthSyncScheduler,
+    private val reminderDataStore: ReminderDataStore,
+    private val reminderScheduler: DailyReminderScheduler,
     private val claimsReader: JwtClaimsReader = JwtClaimsReader(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProfileState())
@@ -32,6 +36,7 @@ class ProfileViewModel(
             val token = tokenProvider()
             teacherId = token?.let(claimsReader::subject)
             teacherId?.let(::observeSyncStatus)
+            teacherId?.let(::observeReminderSettings)
             val onboarding = runCatching { onboardingStatusProvider() }.getOrNull()
             _state.update {
                 it.copy(
@@ -41,6 +46,48 @@ class ProfileViewModel(
                 )
             }
         }
+    }
+
+    private fun observeReminderSettings(teacherId: String) {
+        viewModelScope.launch {
+            reminderDataStore.observe(teacherId).collect { settings ->
+                _state.update {
+                    it.copy(
+                        reminderEnabled = settings.enabled,
+                        reminderHour = settings.hour,
+                        reminderMinute = settings.minute,
+                    )
+                }
+                if (settings.enabled) {
+                    reminderScheduler.schedule(teacherId, settings.hour, settings.minute)
+                }
+            }
+        }
+    }
+
+    fun setReminderEnabled(enabled: Boolean) {
+        val teacher = teacherId ?: return
+        viewModelScope.launch {
+            reminderDataStore.setEnabled(teacher, enabled)
+            if (enabled) {
+                val state = _state.value
+                reminderScheduler.schedule(teacher, state.reminderHour, state.reminderMinute)
+            } else {
+                reminderScheduler.cancel(teacher)
+            }
+        }
+    }
+
+    fun setReminderTime(hour: Int, minute: Int) {
+        val teacher = teacherId ?: return
+        viewModelScope.launch {
+            reminderDataStore.setTime(teacher, hour, minute)
+            if (_state.value.reminderEnabled) reminderScheduler.schedule(teacher, hour, minute)
+        }
+    }
+
+    fun showNotificationPermissionDenied() {
+        _state.update { it.copy(message = "Activa las notificaciones de TeachLog para usar el recordatorio.") }
     }
 
     private fun observeSyncStatus(teacherId: String) {
@@ -75,6 +122,7 @@ class ProfileViewModel(
             if (teacher != null) {
                 eventSyncScheduler.cancelSync(teacher)
                 healthSyncScheduler.cancel(teacher)
+                reminderScheduler.cancel(teacher)
             }
             clearCredentials()
             _state.update { it.copy(isLoggingOut = false) }

@@ -141,6 +141,7 @@ class ActivityDefinitionRepositoryImpl(
         categoryId = category?.id,
         categoryCode = category?.code,
         categoryName = category?.name,
+        categorySortOrder = category?.sort_order,
     )
 
     private fun ActivityDefinitionDto.toDomain() = ActivityDefinition(
@@ -150,10 +151,10 @@ class ActivityDefinitionRepositoryImpl(
         description = description,
         isActive = active,
         model = model?.let {
-            ActivityTaxonomyReference(UUID.fromString(it.id), it.code, it.name)
+            ActivityTaxonomyReference(UUID.fromString(it.id), it.code, it.name, it.sort_order)
         },
         category = category?.let {
-            ActivityTaxonomyReference(UUID.fromString(it.id), it.code, it.name)
+            ActivityTaxonomyReference(UUID.fromString(it.id), it.code, it.name, it.sort_order)
         },
     )
 
@@ -164,13 +165,18 @@ class ActivityDefinitionRepositoryImpl(
         description = description,
         isActive = isActive,
         teachingContextId = teachingContextId.takeIf(String::isNotEmpty)?.let(UUID::fromString),
-        model = taxonomy(modelId, modelCode, modelName),
-        category = taxonomy(categoryId, categoryCode, categoryName),
+        model = taxonomy(modelId, modelCode, modelName, null),
+        category = taxonomy(categoryId, categoryCode, categoryName, categorySortOrder),
     )
 
-    private fun taxonomy(id: String?, code: String?, name: String?): ActivityTaxonomyReference? =
+    private fun taxonomy(
+        id: String?,
+        code: String?,
+        name: String?,
+        sortOrder: Int?,
+    ): ActivityTaxonomyReference? =
         if (id != null && code != null && name != null) {
-            ActivityTaxonomyReference(UUID.fromString(id), code, name)
+            ActivityTaxonomyReference(UUID.fromString(id), code, name, sortOrder)
         } else null
 
     private companion object {

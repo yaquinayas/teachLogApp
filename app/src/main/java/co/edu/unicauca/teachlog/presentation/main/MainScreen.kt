@@ -58,6 +58,8 @@ fun MainScreen(
     suggestionViewModel: SuggestionViewModel,
     onCompleteOnboarding: () -> Unit,
     onLoggedOut: () -> Unit,
+    openRetrospective: Boolean = false,
+    onRetrospectiveOpened: () -> Unit = {},
 ) {
     val profileState by profileViewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -67,6 +69,13 @@ fun MainScreen(
     var isSuggestionOpen by rememberSaveable { mutableStateOf(false) }
     var isHealthConnectOpen by rememberSaveable { mutableStateOf(false) }
     var confirmationMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(openRetrospective) {
+        if (openRetrospective) {
+            isRetrospectiveOpen = true
+            onRetrospectiveOpened()
+        }
+    }
 
     LaunchedEffect(confirmationMessage) {
         confirmationMessage?.let { message ->

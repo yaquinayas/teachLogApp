@@ -1,14 +1,17 @@
 package co.edu.unicauca.teachlog.presentation.retrospective
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.espresso.Espresso.pressBack
 import co.edu.unicauca.teachlog.domain.model.ActivityDefinition
+import co.edu.unicauca.teachlog.domain.model.ActivityTaxonomyReference
 import co.edu.unicauca.teachlog.domain.model.AcademicGroup
 import co.edu.unicauca.teachlog.domain.model.AcademicPeriod
 import co.edu.unicauca.teachlog.domain.model.Course
@@ -112,11 +115,17 @@ class RetrospectiveScreenTest {
             id = UUID.randomUUID(),
             code = "PLANNING",
             name = "Planeación",
-            description = null,
+            description = "Preparación y organización de actividades académicas.",
             isActive = true,
+            category = ActivityTaxonomyReference(
+                UUID.randomUUID(),
+                "CATEGORY_1",
+                "Análisis",
+                1,
+            ),
         )
         composeRule.setContent {
-            ActivityDialog(
+            RetrospectiveActivitySelector(
                 state = RetrospectiveState(
                     date = LocalDate.parse("2026-09-05"),
                     startTime = LocalTime.parse("08:00"),
@@ -127,12 +136,16 @@ class RetrospectiveScreenTest {
                 onDismiss = {},
                 onSearch = {},
                 onSelect = {},
+                onConfirm = {},
                 onSuggestActivity = {},
             )
         }
 
         composeRule.onNodeWithText("Planeación").assertIsDisplayed()
-        composeRule.onNodeWithText("Actualizando actividades…").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Análisis").assertCountEquals(1)
+        composeRule.onNodeWithText("Preparación y organización de actividades académicas.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Asignar actividad").assertIsDisplayed()
     }
 
     @Test

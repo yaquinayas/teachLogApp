@@ -18,6 +18,7 @@ object DatabaseFactory {
             MIGRATION_4_5,
             MIGRATION_5_6,
             MIGRATION_6_7,
+            MIGRATION_10_11,
         ).fallbackToDestructiveMigration(dropAllTables = true).build()
 
     private const val DATABASE_NAME = "teachlog.db"
@@ -171,6 +172,15 @@ object DatabaseFactory {
                     "`index_activity_definitions_teacherId_teachingContextId_lastUsedAtEpochMillis` " +
                     "ON `activity_definitions` (`teacherId`, `teachingContextId`, `lastUsedAtEpochMillis`)"
             )
+        }
+    }
+
+    val MIGRATION_10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `activity_definitions` ADD COLUMN `categorySortOrder` INTEGER"
+            )
+            db.execSQL("UPDATE `activity_definitions` SET `cachedAtEpochMillis` = 0")
         }
     }
 }

@@ -28,4 +28,5 @@ data class ActivityDefinitionEntity(
     val categoryId: String?,
     val categoryCode: String?,
     val categoryName: String?,
+    val categorySortOrder: Int?,
 )

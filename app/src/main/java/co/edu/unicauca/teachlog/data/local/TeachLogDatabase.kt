@@ -40,7 +40,7 @@ import co.edu.unicauca.teachlog.data.local.entity.HealthSyncStateEntity
         HealthOutboxEntity::class,
         HealthSyncStateEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class TeachLogDatabase : RoomDatabase() {

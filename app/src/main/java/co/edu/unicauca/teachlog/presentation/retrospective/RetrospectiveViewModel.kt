@@ -149,22 +149,35 @@ class RetrospectiveViewModel(
     fun openSelector() {
         if (_state.value.selectedTeachingContext == null) return
         _state.update {
-            it.copy(isSelectorOpen = true, isLoadingActivities = true, search = "")
+            it.copy(
+                isSelectorOpen = true,
+                isLoadingActivities = true,
+                selectedActivity = it.entries.lastOrNull()?.activity,
+                search = "",
+            )
         }
         loadActivities("")
     }
 
-    fun closeSelector() = _state.update { it.copy(isSelectorOpen = false) }
+    fun closeSelector() = _state.update {
+        it.copy(isSelectorOpen = false, selectedActivity = null)
+    }
 
     fun updateSearch(value: String) {
         _state.update { it.copy(search = value, isLoadingActivities = true) }
         loadActivities(value)
     }
 
-    fun selectActivity(value: ActivityDefinition) = _state.update { state ->
+    fun selectActivity(value: ActivityDefinition) = _state.update {
+        it.copy(selectedActivity = value)
+    }
+
+    fun confirmActivitySelection() = _state.update { state ->
+        val selectedActivity = state.selectedActivity ?: return@update state
         state.copy(
-            entries = state.entries.replaceLast { it.copy(activity = value) },
+            entries = state.entries.replaceLast { it.copy(activity = selectedActivity) },
             isSelectorOpen = false,
+            selectedActivity = null,
             message = null,
         )
     }
