@@ -187,9 +187,10 @@ class RetrospectiveScreenTest {
             )
         }
 
-        composeRule.onNodeWithText("Seleccionado: Cálculo · Grupo A · 2026-2")
+        composeRule.onNodeWithText("Cálculo")
             .assertIsDisplayed()
             .assertIsSelected()
+        composeRule.onNodeWithText("Grupo A · 2026-2").assertIsDisplayed()
     }
 
     @Test
